@@ -1,0 +1,16 @@
+---
+description: Always-on Rails API client guardrails for backend requests
+alwaysApply: true
+---
+
+# Rails API Client Guardrails
+
+- Use the shared `apiClient` for regular backend requests. Do not use raw `fetch` for non-auth Rails API calls.
+- Keep backend paths relative to the configured API base URL. Do not hardcode full API URLs in feature code.
+- Type every API response explicitly. Avoid untyped client calls and `any`-based response handling.
+- Use Rails-compatible `snake_case` for backend-facing query params and request body keys.
+- Pass query params via a `params` object rather than hand-building query strings.
+- Handle `204 No Content` responses intentionally instead of assuming JSON is always present.
+- Keep auth endpoint logic in `lib/auth/api.ts`; the shared client handles normal authenticated backend traffic.
+- If auth headers rotate in API responses, persist them through the auth storage flow rather than duplicating token logic elsewhere.
+- Keep resource-specific data fetching hooks out of `lib/api/`; they belong in `hooks/`.

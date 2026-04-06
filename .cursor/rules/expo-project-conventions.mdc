@@ -1,0 +1,25 @@
+---
+description: Always-on Expo project structure and coding conventions
+alwaysApply: true
+---
+
+# Expo Project Guardrails
+
+- Write idiomatic modern JavaScript and TypeScript. Prefer clarity and maintainability over clever or overly abstract code.
+- Keep functions and components small and focused. If a function grows beyond roughly 20-30 lines or handles multiple concerns, split it into named helpers or hooks.
+- Prefer single-responsibility functions with descriptive names, explicit inputs, and predictable return values.
+- Use early returns to reduce nesting. Avoid deeply nested conditionals when a flatter structure is clearer.
+- Extract reusable logic instead of duplicating it, but do not introduce abstractions until there is real repeated use.
+- Keep code self-explanatory. Add brief comments only when the intent is not obvious from the code itself.
+- Prefer existing project patterns over new abstractions or new top-level folders.
+- Keep route files in `app/` only, and keep them thin. Route files should compose hooks, providers, and UI rather than implement infrastructure.
+- Use `@/` imports for cross-folder references. Avoid relative imports that go up more than one level.
+- Use `kebab-case` for route files, `PascalCase` for components and providers, and `camelCase` for hooks, utilities, constants, and type files.
+- Screens use default exports. Shared components use named exports.
+- Do not put raw HTTP logic in screens or shared UI components.
+- Use strict TypeScript. Do not use `any` when a safer type is possible.
+- Avoid barrel exports except where the project explicitly allows them, such as `components/ui/index.ts`.
+- Define Zod schemas first, derive types with `z.infer`, and keep schemas in `lib/schemas/` rather than component files.
+- Never hardcode user-facing strings. Use i18n translation keys and interpolation for dynamic values.
+- Use `expo-constants` for runtime config. Do not hardcode API URLs or add client-side secrets.
+- Target iOS and Android only. Do not add web-specific code or polyfills.

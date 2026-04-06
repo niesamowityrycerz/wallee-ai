@@ -1,0 +1,74 @@
+/**
+ * Shared API response shapes. Resource-specific types (e.g. Transaction) live with their endpoints or in dedicated type files.
+ */
+
+export type TransactionId = number | string;
+
+export type TransactionStatus = "in_progress" | "ready" | "failed";
+
+export interface Transaction {
+  id: TransactionId;
+  user_id: number;
+  name: string | null;
+  amount: number | null;
+  currency: string | null;
+  transaction_date?: string | null;
+  store_name: string | null;
+  store_address?: string | null;
+  receipt_image_url?: string | null;
+  image_urls?: string[];
+  total_discount?: number | null;
+  products?: TransactionProduct[];
+  created_at?: string;
+  updated_at?: string;
+  status: TransactionStatus;
+}
+
+export interface TransactionsListResponse {
+  transactions: Transaction[];
+}
+
+export type TransactionStatusSummary = Pick<Transaction, "id" | "user_id" | "status">;
+
+export interface TransactionStatusesResponse {
+  transactions: Transaction[];
+}
+
+export interface TransactionsSummary {
+  from_date: string;
+  to_date: string;
+  transaction_count: number;
+  totals: Record<string, number>;
+}
+
+export interface TransactionProduct {
+  id: number;
+  name: string;
+  quantity: number;
+  unit_price: number;
+  /** Line total after discount; authoritative value from the API. */
+  total_price: number;
+  total_discount: number | null;
+  category: string;
+}
+
+/** PATCH position response: line fields plus parent transaction totals snapshot. */
+export type PatchPositionResponse = TransactionProduct & {
+  transaction: {
+    total_price: number;
+    total_discount: number;
+  };
+};
+
+/** DELETE position response: parent transaction totals after the line item is removed. */
+export interface DestroyPositionResponse {
+  transaction: {
+    total_price: number;
+    total_discount: number | null;
+  };
+}
+
+export interface PendingTransactionsResponse {
+  pending_transactions: number[];
+}
+

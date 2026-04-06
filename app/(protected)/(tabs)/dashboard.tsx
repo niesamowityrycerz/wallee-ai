@@ -1,0 +1,545 @@
+import { useState, useCallback, useEffect, useRef } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Platform,
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  Animated,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { router, useLocalSearchParams } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Colors, Typography, Spacing, BorderRadius } from "@/constants/theme";
+import { dashboardCopy, transactionDetailCopy } from "@/constants/copy";
+import { useAuth } from "@/lib/providers/AuthProvider";
+import { useTransactions } from "@/hooks/useTransactions";
+import { useTransactionsSummary } from "@/hooks/useTransactionsSummary";
+import { useTransactionStatusPolling } from "@/hooks/useTransactionStatusPolling";
+import { usePendingTransactionsPolling } from "@/hooks/usePendingTransactionsPolling";
+import { fetchTransaction } from "@/hooks/useTransaction";
+import { ShimmerBlock } from "@/components/ui/ShimmerBlock";
+import { queryKeys } from "@/lib/api/queryKeys";
+import type { Transaction, TransactionStatus } from "@/lib/api/types";
+import { AddTransactionBottomSheet } from "@/components/dashboard/AddTransactionBottomSheet";
+import { Snackbar } from "@/components/ui/Snackbar";
+
+function ReceiptsEvaluatingBanner() {
+  const opacity = useRef(new Animated.Value(0.5)).current;
+
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, { toValue: 1, duration: 800, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.5, duration: 800, useNativeDriver: true }),
+      ])
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [opacity]);
+
+  return (
+    <Animated.View style={[styles.evaluatingBanner, { opacity }]}>
+      <Text style={styles.evaluatingText}>{dashboardCopy.receiptsBeingEvaluated}</Text>
+    </Animated.View>
+  );
+}
+
+function getCurrentMonthRange(): { start: Date; end: Date } {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return { start, end };
+}
+
+function getDaysTillEndOfMonth(): number {
+  const { end } = getCurrentMonthRange();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  end.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.ceil((end.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)));
+}
+
+function formatMonthDay(date: Date): string {
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function formatTotalsDisplay(totals: Record<string, number>): string {
+  const entries = Object.entries(totals);
+  if (entries.length === 0) return "0.00";
+  return entries.map(([currency, amount]) => `${amount.toFixed(2)} ${currency}`).join("\n");
+}
+
+function formatTransactionDate(transaction_date: string): string {
+  const d = new Date(transaction_date);
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+function formatTransactionAmount(amount: number | string | null, currency: string | null): string | null {
+  const numericAmount = typeof amount === "number" ? amount : typeof amount === "string" ? Number(amount) : Number.NaN;
+
+  if (!Number.isFinite(numericAmount)) {
+    console.log("numericAmount is not finite");
+    return null;
+  }
+
+  const formattedAmount = numericAmount.toFixed(2);
+  return typeof currency === "string" && currency.length > 0
+    ? `${formattedAmount} ${currency}`
+    : formattedAmount;
+}
+
+function getTransactionStatusLabel(status: TransactionStatus): string {
+  switch (status) {
+    case "in_progress":
+      return dashboardCopy.transactionStatusInProgress;
+    case "ready":
+      return dashboardCopy.transactionStatusReady;
+    case "failed":
+      return dashboardCopy.transactionStatusFailed;
+  }
+}
+
+function getTransactionStatusColor(status: TransactionStatus): string {
+  switch (status) {
+    case "failed":
+      return Colors.error;
+    case "in_progress":
+      return Colors.secondary;
+    case "ready":
+      return Colors.textPrimary;
+  }
+}
+
+type TransactionRowProps = {
+  item: Transaction;
+  onPress?: () => void;
+};
+
+function TransactionRow({ item, onPress }: TransactionRowProps) {
+  if (item.status === "in_progress") {
+    return (
+      <View style={styles.transactionRow} accessible accessibilityLabel="Transaction in progress">
+        <View style={styles.transactionLeft}>
+          <ShimmerBlock width="55%" height={16} color="rgba(0,0,0,0.08)" />
+          <ShimmerBlock width="35%" height={12} color="rgba(0,0,0,0.08)" style={{ marginTop: Spacing.xs }} />
+          <ShimmerBlock width="25%" height={12} color="rgba(0,0,0,0.08)" style={{ marginTop: Spacing.xs }} />
+        </View>
+        <ShimmerBlock width={70} height={16} color="rgba(0,0,0,0.08)" />
+      </View>
+    );
+  }
+
+  const transactionName = typeof item.name === "string" && item.name.length > 0 ? item.name : null;
+  const transactionDate =
+    typeof item.transaction_date === "string" && item.transaction_date.length > 0
+      ? item.transaction_date
+      : null;
+  const transactionAmount =
+    item.amount !== undefined ? formatTransactionAmount(item.amount, item.currency) : null;
+
+  return (
+    <Pressable
+      style={styles.transactionRow}
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+      accessibilityLabel={transactionName ?? "Transaction"}
+    >
+      <View style={styles.transactionLeft}>
+        {transactionName && transactionDate ? (
+          <>
+            <Text style={styles.transactionName} numberOfLines={1}>
+              {transactionName}
+            </Text>
+            <Text style={styles.transactionDate}>{formatTransactionDate(transactionDate)}</Text>
+          </>
+        ) : null}
+        <Text style={[styles.transactionStatus, { color: getTransactionStatusColor(item.status) }]}>
+          {getTransactionStatusLabel(item.status)}
+        </Text>
+      </View>
+      {transactionAmount ? (
+        <Text style={styles.transactionAmount}>{transactionAmount}</Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
+export default function DashboardScreen() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const { transactionAdded } = useLocalSearchParams<{ transactionAdded?: string }>();
+  const { data, isLoading, isError } = useTransactions(user?.id);
+  const { data: summaryData, isLoading: isSummaryLoading } = useTransactionsSummary(user?.id);
+  const [isSheetVisible, setIsSheetVisible] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState<string>("");
+  const [isSnackbarVisible, setIsSnackbarVisible] = useState(false);
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [receiptsEvaluating, setReceiptsEvaluating] = useState(false);
+  const { start, end } = getCurrentMonthRange();
+  const daysLeft = getDaysTillEndOfMonth();
+  const spentDisplay = formatTotalsDisplay(summaryData?.totals ?? {});
+
+  const transactions = data?.transactions ?? [];
+  const isEmpty = !isLoading && !isError && transactions.length === 0;
+  const hasInProgressTransactions = transactions.some((t) => t.status === "in_progress");
+  const isAddDisabled = receiptsEvaluating || hasInProgressTransactions;
+
+  useTransactionStatusPolling({ userId: user?.id, transactions });
+
+  useEffect(() => {
+    if (transactionAdded !== "1") return;
+    if (typeof user?.id === "number") {
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.list(user.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.summary(user.id) });
+    }
+    showSnackbar(dashboardCopy.transactionAdded);
+    router.setParams({ transactionAdded: undefined });
+  }, [transactionAdded]);
+
+  const handlePendingResolved = useCallback(() => {
+    setReceiptsEvaluating(false);
+  }, []);
+
+  usePendingTransactionsPolling({
+    userId: user?.id,
+    enabled: receiptsEvaluating,
+    onPendingResolved: handlePendingResolved,
+  });
+
+  function openAddTransactionSheet(): void {
+    setIsSheetVisible(true);
+  }
+
+  function closeAddTransactionSheet(): void {
+    setIsSheetVisible(false);
+  }
+
+  function handleAddManually(): void {
+    closeAddTransactionSheet();
+    router.push("/(protected)/add-transaction");
+  }
+
+  function showSnackbar(message: string): void {
+    setSnackbarMessage(message);
+    setIsSnackbarVisible(true);
+  }
+
+  const handleUploadSuccess = useCallback(() => {
+    if (typeof user?.id === "number") {
+      queryClient.removeQueries({ queryKey: queryKeys.transactions.pending(user.id) });
+    }
+    setReceiptsEvaluating(true);
+  }, [queryClient, user?.id]);
+
+  const dismissSnackbar = useCallback(() => {
+    setIsSnackbarVisible(false);
+  }, []);
+
+  async function handleTransactionPress(item: Transaction): Promise<void> {
+    if (isNavigating) return;
+    setIsNavigating(true);
+    try {
+      await queryClient.fetchQuery({
+        queryKey: queryKeys.transactions.detail(user!.id, item.id),
+        queryFn: () => fetchTransaction(user!.id, item.id),
+        staleTime: Number.POSITIVE_INFINITY,
+      });
+      router.push(`/(protected)/transaction/${item.id}`);
+    } catch {
+      showSnackbar(transactionDetailCopy.fetchError);
+    } finally {
+      setIsNavigating(false);
+    }
+  }
+
+  return (
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <View style={styles.cardWrapper}>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.cardTitle}>{dashboardCopy.spendings}</Text>
+          </View>
+          <Text style={styles.dateRange}>
+            {formatMonthDay(start)} – {formatMonthDay(end)}
+          </Text>
+          {isSummaryLoading ? (
+            <ShimmerBlock width="60%" height={40} style={styles.amountShimmer} />
+          ) : (
+            <Text style={styles.amount}>{spentDisplay}</Text>
+          )}
+          <View style={styles.footerRow}>
+            <Text style={styles.daysLeft}>
+              {daysLeft} {dashboardCopy.daysTillEndOfMonth}
+            </Text>
+          </View>
+        </View>
+      </View>
+      <View style={styles.content}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>{dashboardCopy.transactions}</Text>
+          <Pressable
+            style={[styles.inlineAddButton, isAddDisabled && styles.inlineAddButtonDisabled]}
+            onPress={isAddDisabled ? undefined : openAddTransactionSheet}
+            accessibilityRole="button"
+            accessibilityLabel={dashboardCopy.addTransactionShort}
+            disabled={isAddDisabled}
+          >
+            <Text style={styles.inlineAddButtonLabel}>{dashboardCopy.addTransactionShort}</Text>
+          </Pressable>
+        </View>
+        {receiptsEvaluating && <ReceiptsEvaluatingBanner />}
+        {isLoading && (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="large" color={Colors.secondary} />
+          </View>
+        )}
+        {isError && (
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyText}>Something went wrong. Pull to retry.</Text>
+          </View>
+        )}
+        {!isLoading && !isError && isEmpty && (
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyTitle}>{dashboardCopy.emptyTransactionsTitle}</Text>
+            <Text style={styles.emptySubtitle}>{dashboardCopy.emptyTransactionsSubtitle}</Text>
+            <Pressable
+              style={[styles.addButton, isAddDisabled && styles.addButtonDisabled]}
+              onPress={isAddDisabled ? undefined : openAddTransactionSheet}
+              disabled={isAddDisabled}
+            >
+              <Text style={styles.addButtonLabel}>{dashboardCopy.addFirstTransaction}</Text>
+            </Pressable>
+          </View>
+        )}
+        {!isLoading && !isError && transactions.length > 0 && (
+          <FlatList
+            data={transactions}
+            keyExtractor={(item) => String(item.id)}
+            renderItem={({ item }) => (
+              <TransactionRow
+                item={item}
+                onPress={item.status === "ready" ? () => { void handleTransactionPress(item); } : undefined}
+              />
+            )}
+            contentContainerStyle={styles.listContent}
+            style={styles.list}
+          />
+        )}
+      </View>
+      <AddTransactionBottomSheet
+        visible={isSheetVisible}
+        onClose={closeAddTransactionSheet}
+        onUploadSuccess={handleUploadSuccess}
+        userId={user!.id}
+        onAddManually={handleAddManually}
+      />
+      <Snackbar
+        message={snackbarMessage}
+        visible={isSnackbarVisible}
+        onDismiss={dismissSnackbar}
+      />
+      {isNavigating && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" color={Colors.secondary} />
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.primary,
+  },
+  cardWrapper: {
+    flex: 0.5,
+    minHeight: 220,
+    marginTop: 10,
+    paddingHorizontal: Spacing.lg,
+  },
+  card: {
+    flex: 1,
+    backgroundColor: Colors.secondary,
+    borderRadius: BorderRadius.card,
+    padding: Spacing.lg,
+    ...Platform.select({
+      android: { elevation: 5 },
+      ios: {
+        shadowColor: Colors.black,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.15,
+        shadowRadius: 4,
+      },
+    }),
+  },
+  cardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.xs,
+  },
+  cardTitle: {
+    ...Typography.heading1,
+    color: Colors.textInverse,
+  },
+  dateRange: {
+    ...Typography.bodySmall,
+    color: Colors.textInverse,
+    opacity: 0.9,
+    marginBottom: Spacing.sm,
+  },
+  amount: {
+    fontSize: 32,
+    fontWeight: "700",
+    color: Colors.textInverse,
+    marginBottom: Spacing.sm,
+  },
+  amountShimmer: {
+    marginBottom: Spacing.sm,
+  },
+  footerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.md,
+  },
+  daysLeft: {
+    ...Typography.body,
+    color: Colors.textInverse,
+  },
+  content: {
+    flex: 1,
+    marginTop: 5,
+    paddingHorizontal: Spacing.lg,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: Spacing.md,
+  },
+  sectionTitle: {
+    ...Typography.heading2,
+    color: Colors.textPrimary,
+  },
+  inlineAddButton: {
+    backgroundColor: Colors.secondary,
+    borderRadius: BorderRadius.button,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    marginLeft: Spacing.sm,
+    minWidth: 70,
+    alignItems: "center",
+  },
+  inlineAddButtonDisabled: {
+    opacity: 0.4,
+  },
+  inlineAddButtonLabel: {
+    ...Typography.buttonLabel,
+    color: Colors.textInverse,
+  },
+  evaluatingBanner: {
+    marginBottom: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.button,
+    backgroundColor: Colors.inputBackground,
+    alignSelf: "flex-start",
+  },
+  evaluatingText: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+    fontWeight: "600",
+  },
+  loadingWrap: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  emptyWrap: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: Spacing.xl,
+  },
+  emptyTitle: {
+    ...Typography.heading3,
+    color: Colors.textPrimary,
+    textAlign: "center",
+    marginBottom: Spacing.xs,
+  },
+  emptySubtitle: {
+    ...Typography.body,
+    color: Colors.textSecondary,
+    textAlign: "center",
+    marginBottom: Spacing.xl,
+  },
+  emptyText: {
+    ...Typography.body,
+    color: Colors.textSecondary,
+    textAlign: "center",
+  },
+  addButton: {
+    backgroundColor: Colors.secondary,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.button,
+  },
+  addButtonDisabled: {
+    opacity: 0.4,
+  },
+  addButtonLabel: {
+    ...Typography.buttonLabel,
+    color: Colors.textInverse,
+  },
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    paddingBottom: Spacing.xl,
+  },
+  transactionRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.inputBorder,
+    opacity: 0.9,
+  },
+  transactionLeft: {
+    flex: 1,
+    marginRight: Spacing.md,
+  },
+  transactionName: {
+    ...Typography.body,
+    color: Colors.textPrimary,
+    fontWeight: "600",
+  },
+  transactionDate: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+    marginTop: Spacing.xs,
+  },
+  transactionStatus: {
+    ...Typography.bodySmall,
+    marginTop: Spacing.xs,
+    fontWeight: "600",
+  },
+  transactionAmount: {
+    ...Typography.body,
+    color: Colors.textPrimary,
+    fontWeight: "600",
+  },
+  loadingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.25)",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 999,
+  },
+});

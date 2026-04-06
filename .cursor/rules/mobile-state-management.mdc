@@ -1,0 +1,17 @@
+---
+description: Always-on state-management guardrails for the Expo app
+alwaysApply: true
+---
+
+# State Management Guardrails
+
+- Use TanStack Query for Rails-backed server state. Do not store backend resources in React Context.
+- Use React Context only for shared non-server app state. Keep screen-local state in `useState` or `useReducer`.
+- Keep query and mutation hooks in `hooks/`, not inside route files or shared UI components.
+- Query hooks must use the shared `apiClient`; do not use raw `fetch` for regular backend data access.
+- Centralize query keys in `lib/api/queryKeys.ts` and keep them stable and serializable.
+- Use `enabled` for dependent queries so requests do not run with missing params.
+- Query-driven screens should handle loading, error, empty, and refresh states.
+- Prefer targeted cache writes and invalidation over broad `invalidateQueries()` calls.
+- Persist non-sensitive local preferences only when needed. Never store auth secrets in AsyncStorage.
+- Defer auth/session behavior to `mobile-auth-flow` and HTTP client behavior to `rails-api-client`.

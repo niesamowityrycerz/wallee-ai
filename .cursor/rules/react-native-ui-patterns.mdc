@@ -1,0 +1,19 @@
+---
+description: Always-on React Native UI guardrails for component design and styling
+alwaysApply: true
+---
+
+# React Native UI Guardrails
+
+- For concrete UI specs (colors, typography, buttons, inputs, cards, navigation), use the **react-native-ui-patterns** skill.
+- Prefer composing existing UI primitives before creating new base components.
+- Keep presentational UI separate from business logic. Move non-UI behavior into hooks, helpers, or providers.
+- Keep components small, focused, and reusable where repetition is real.
+- Follow the design system and shared tokens defined in that skill.
+- Prefer shared theme tokens and constants over hardcoded colors, spacing, radii, and typography values.
+- Use `StyleSheet.create()` for stable style blocks and avoid large ad hoc inline style objects when extracted styles are clearer.
+- Use `Pressable` intentionally for interactive components and provide clear pressed, disabled, loading, or error states when relevant.
+- Handle accessibility on interactive UI: use appropriate labels or visible text, roles where relevant, and mobile-friendly touch targets.
+- Respect iOS and Android differences intentionally. Do not introduce platform divergence without a clear UI reason.
+- Use safe-area handling for full-screen or edge-to-edge layouts when needed.
+- Keep UI patterns consistent with the rest of the app before inventing one-off visual abstractions.

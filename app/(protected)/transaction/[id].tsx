@@ -1,0 +1,595 @@
+import { EditPositionBottomSheet } from "@/components/dashboard/EditPositionBottomSheet";
+import { EditTransactionBottomSheet } from "@/components/dashboard/EditTransactionBottomSheet";
+import { Snackbar } from "@/components/ui/Snackbar";
+import { editTransactionCopy, transactionDetailCopy } from "@/constants/copy";
+import { BorderRadius, Colors, Spacing, Typography } from "@/constants/theme";
+import { useDeleteTransaction } from "@/hooks/useDeleteTransaction";
+import { useDeleteTransactionPosition } from "@/hooks/useDeleteTransactionPosition";
+import { useTransaction } from "@/hooks/useTransaction";
+import type { TransactionProduct } from "@/lib/api/types";
+import { useAuth } from "@/lib/providers/AuthProvider";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  InteractionManager,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+const IMAGE_TILE_SIZE = 120;
+
+function formatDate(isoString: string): string {
+ return new Date(isoString).toLocaleDateString("en-US", {
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+ });
+}
+
+function formatAmount(amount: number | null, currency: string | null): string {
+ if (amount === null) return "—";
+ const formatted = amount.toFixed(2);
+ return currency ? `${formatted} ${currency}` : formatted;
+}
+
+function formatCategory(category: string): string {
+ return category
+  .split("_")
+  .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+  .join(" ");
+}
+
+function headerOptions(title: string) {
+ return {
+  headerShown: true,
+  title,
+  headerTintColor: Colors.textPrimary,
+  headerStyle: { backgroundColor: Colors.primary },
+  headerShadowVisible: false,
+  headerBackTitle: "",
+ } as const;
+}
+
+function CategoryChip({ category }: { category: string }) {
+ return (
+  <View style={styles.chip}>
+   <Text style={styles.chipLabel} numberOfLines={1}>
+    {formatCategory(category)}
+   </Text>
+  </View>
+ );
+}
+
+function ProductRow({
+ product,
+ editable,
+ onEditPress,
+ onDeletePress,
+ deleteDisabled,
+}: {
+ product: TransactionProduct;
+ editable?: boolean;
+ onEditPress?: () => void;
+ onDeletePress?: () => void;
+ deleteDisabled?: boolean;
+}) {
+ const lineTotal = Number(product.total_price).toFixed(2);
+ const hasDiscount = product.total_discount !== null && Number(product.total_discount) > 0;
+
+ return (
+  <View style={styles.productRow}>
+   <View style={styles.productHeader}>
+    <Text style={styles.productName} numberOfLines={2}>
+     {product.name}
+    </Text>
+    {editable && (onEditPress || onDeletePress) ? (
+     <View style={styles.productActions}>
+      {onEditPress ? (
+       <Pressable
+        onPress={onEditPress}
+        hitSlop={10}
+        disabled={deleteDisabled}
+        style={({ pressed }) => [styles.productActionButton, pressed && styles.productActionButtonPressed]}
+        accessibilityRole="button"
+        accessibilityLabel={transactionDetailCopy.editPositionAccessibilityLabel}
+       >
+        <MaterialCommunityIcons name="pencil-outline" size={20} color={Colors.secondary} />
+       </Pressable>
+      ) : null}
+      {onDeletePress ? (
+       <Pressable
+        onPress={onDeletePress}
+        hitSlop={10}
+        disabled={deleteDisabled}
+        style={({ pressed }) => [styles.productActionButton, pressed && styles.productActionButtonPressed]}
+        accessibilityRole="button"
+        accessibilityLabel={transactionDetailCopy.deletePositionAccessibilityLabel}
+       >
+        <MaterialCommunityIcons name="trash-can-outline" size={20} color={Colors.error} />
+       </Pressable>
+      ) : null}
+     </View>
+    ) : null}
+   </View>
+   <View style={styles.productMeta}>
+    <Text style={styles.productMetaText}>
+     {transactionDetailCopy.quantityLabel}: {product.quantity}
+    </Text>
+    <Text style={styles.productMetaDot}>·</Text>
+    <Text style={styles.productMetaText}>
+     {transactionDetailCopy.unitPriceLabel}: {Number(product.unit_price).toFixed(2)}
+    </Text>
+    <Text style={styles.productMetaDot}>·</Text>
+    <Text style={styles.productMetaText}>
+     {transactionDetailCopy.lineTotalLabel}: {lineTotal}
+    </Text>
+   </View>
+   {hasDiscount ? (
+    <Text style={styles.productDiscount}>
+     {transactionDetailCopy.discountLabel}: -{Number(product.total_discount).toFixed(2)}
+    </Text>
+   ) : null}
+   <View style={styles.productCategoryRow}>
+    <CategoryChip category={product.category} />
+   </View>
+  </View>
+ );
+}
+
+export default function TransactionDetailScreen() {
+ const { id } = useLocalSearchParams<{ id: string }>();
+ const { user } = useAuth();
+ const { data, isLoading, isError } = useTransaction(user?.id, id);
+ const deleteTransaction = useDeleteTransaction();
+ const deletePosition = useDeleteTransactionPosition();
+ const [lightboxUri, setLightboxUri] = useState<string | null>(null);
+ const [editingProduct, setEditingProduct] = useState<TransactionProduct | null>(null);
+ const [editTransactionVisible, setEditTransactionVisible] = useState(false);
+ const [editTransactionErrorVisible, setEditTransactionErrorVisible] = useState(false);
+ const [deleteErrorVisible, setDeleteErrorVisible] = useState(false);
+ const [deletePositionErrorVisible, setDeletePositionErrorVisible] = useState(false);
+
+ function requestDeleteTransaction(): void {
+  Alert.alert(
+   transactionDetailCopy.deleteConfirmTitle,
+   transactionDetailCopy.deleteConfirmMessage,
+   [
+    { text: transactionDetailCopy.deleteCancelAction, style: "cancel" },
+    {
+     text: transactionDetailCopy.deleteConfirmAction,
+     style: "destructive",
+     onPress: () => {
+      if (user?.id == null || data == null) return;
+      void (async () => {
+       try {
+        await deleteTransaction.mutateAsync({ userId: user.id, transactionId: data.id });
+        router.back();
+       } catch {
+        InteractionManager.runAfterInteractions(() => {
+         setDeleteErrorVisible(true);
+        });
+       }
+      })();
+     },
+    },
+   ]
+  );
+ }
+
+ function requestDeletePosition(product: TransactionProduct): void {
+  if (user?.id == null || data == null) return;
+  void (async () => {
+   try {
+    await deletePosition.mutateAsync({
+     userId: user.id,
+     transactionId: data.id,
+     positionId: product.id,
+    });
+    setEditingProduct((prev) => (prev?.id === product.id ? null : prev));
+   } catch {
+    InteractionManager.runAfterInteractions(() => {
+     setDeletePositionErrorVisible(true);
+    });
+   }
+  })();
+ }
+
+ if (isLoading) {
+  return (
+   <>
+    <Stack.Screen options={headerOptions("")} />
+    <SafeAreaView style={styles.centeredContainer} edges={["bottom"]}>
+     <ActivityIndicator size="large" color={Colors.secondary} />
+    </SafeAreaView>
+   </>
+  );
+ }
+
+ if (isError || !data) {
+  return (
+   <>
+    <Stack.Screen options={headerOptions("")} />
+    <SafeAreaView style={styles.centeredContainer} edges={["bottom"]}>
+     <Text style={styles.errorTitle}>{transactionDetailCopy.errorTitle}</Text>
+     <Text style={styles.errorSubtitle}>{transactionDetailCopy.errorSubtitle}</Text>
+     <Pressable style={styles.goBackButton} onPress={() => router.back()}>
+      <Text style={styles.goBackLabel}>{transactionDetailCopy.goBack}</Text>
+     </Pressable>
+    </SafeAreaView>
+   </>
+  );
+ }
+
+ const hasImages = (data.image_urls?.length ?? 0) > 0;
+ const hasProducts = (data.products?.length ?? 0) > 0;
+ const hasDiscount = data.total_discount != null && Number(data.total_discount) > 0;
+ const isMutationPending = deleteTransaction.isPending || deletePosition.isPending;
+
+ return (
+  <>
+   <Stack.Screen options={headerOptions(data.name ?? "Transaction")} />
+   <SafeAreaView style={styles.container} edges={["bottom"]}>
+    <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+     {/* Summary card */}
+     <View style={styles.card}>
+      <View style={styles.cardTopRow}>
+       <Text style={styles.cardName} numberOfLines={2}>
+        {data.name ?? "—"}
+       </Text>
+       {data.status === "ready" ? (
+        <View style={styles.cardActions}>
+         <Pressable
+          onPress={() => setEditTransactionVisible(true)}
+          hitSlop={12}
+          style={styles.cardActionButton}
+          disabled={isMutationPending}
+          accessibilityRole="button"
+          accessibilityLabel={editTransactionCopy.editAccessibilityLabel}
+         >
+          <MaterialCommunityIcons name="pencil-outline" size={22} color={Colors.textInverse} />
+         </Pressable>
+         <Pressable
+          onPress={requestDeleteTransaction}
+          hitSlop={12}
+          style={styles.cardActionButton}
+          disabled={isMutationPending}
+          accessibilityRole="button"
+          accessibilityLabel={transactionDetailCopy.deleteTransactionAccessibilityLabel}
+         >
+          <MaterialCommunityIcons name="trash-can-outline" size={22} color={Colors.textInverse} />
+         </Pressable>
+        </View>
+       ) : null}
+      </View>
+      <Text style={styles.cardAmount}>{formatAmount(data.amount, data.currency)}</Text>
+      {data.transaction_date ? <Text style={styles.cardMeta}>{formatDate(data.transaction_date)}</Text> : null}
+      {data.store_name ? <Text style={styles.cardStoreName}>{data.store_name}</Text> : null}
+      {data.store_address ? <Text style={styles.cardMeta}>{data.store_address}</Text> : null}
+      {hasDiscount ? (
+       <Text style={styles.cardDiscount}>
+        {transactionDetailCopy.discountLabel}: -{Number(data.total_discount).toFixed(2)} {data.currency ?? ""}
+       </Text>
+      ) : null}
+     </View>
+
+     {/* Receipt images */}
+     {hasImages && (
+      <View style={styles.section}>
+       <Text style={styles.sectionTitle}>{transactionDetailCopy.receipts}</Text>
+       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.imageRow}>
+        {data.image_urls?.map((uri, index) => (
+         <Pressable
+          key={index}
+          style={styles.imageTile}
+          onPress={() => setLightboxUri(uri)}
+          accessibilityRole="button"
+          accessibilityLabel={`Receipt ${index + 1}`}
+         >
+          <Image source={{ uri }} style={styles.imageThumb} resizeMode="cover" />
+         </Pressable>
+        ))}
+       </ScrollView>
+      </View>
+     )}
+
+     {/* Products */}
+     {hasProducts && (
+      <View style={styles.section}>
+       <Text style={styles.sectionTitle}>{transactionDetailCopy.items}</Text>
+       {data.products?.map((product) => (
+        <ProductRow
+         key={product.id}
+         product={product}
+         editable={data.status === "ready"}
+         onEditPress={() => setEditingProduct(product)}
+         onDeletePress={() => requestDeletePosition(product)}
+         deleteDisabled={isMutationPending}
+        />
+       ))}
+      </View>
+     )}
+    </ScrollView>
+
+    <Modal visible={isMutationPending} transparent animationType="fade" statusBarTranslucent>
+     <View style={styles.mutationLoadingOverlay} accessibilityLabel={transactionDetailCopy.loadingAccessibilityLabel}>
+      <ActivityIndicator size="large" color={Colors.secondary} />
+     </View>
+    </Modal>
+
+    {/* Lightbox */}
+    <Modal visible={lightboxUri !== null} transparent animationType="fade" statusBarTranslucent>
+     <Pressable
+      style={styles.lightboxBackdrop}
+      onPress={() => setLightboxUri(null)}
+      accessibilityRole="button"
+      accessibilityLabel="Close image"
+     >
+      {lightboxUri ? <Image source={{ uri: lightboxUri }} style={styles.lightboxImage} resizeMode="contain" /> : null}
+     </Pressable>
+    </Modal>
+
+    {user?.id != null ? (
+     <>
+      <EditTransactionBottomSheet
+       visible={editTransactionVisible}
+       onClose={() => setEditTransactionVisible(false)}
+       transaction={data}
+       userId={user.id}
+       onSaveError={() => setEditTransactionErrorVisible(true)}
+      />
+      <EditPositionBottomSheet
+       visible={editingProduct !== null}
+       onClose={() => setEditingProduct(null)}
+       userId={user.id}
+       transactionId={data.id}
+       product={editingProduct}
+      />
+     </>
+    ) : null}
+
+    <Snackbar
+     message={editTransactionCopy.saveError}
+     visible={editTransactionErrorVisible}
+     onDismiss={() => setEditTransactionErrorVisible(false)}
+     variant="error"
+    />
+    <Snackbar
+     message={transactionDetailCopy.deleteError}
+     visible={deleteErrorVisible}
+     onDismiss={() => setDeleteErrorVisible(false)}
+     variant="error"
+    />
+    <Snackbar
+     message={transactionDetailCopy.deletePositionError}
+     visible={deletePositionErrorVisible}
+     onDismiss={() => setDeletePositionErrorVisible(false)}
+     variant="error"
+    />
+   </SafeAreaView>
+  </>
+ );
+}
+
+const styles = StyleSheet.create({
+ container: {
+  flex: 1,
+  backgroundColor: Colors.primary,
+ },
+ mutationLoadingOverlay: {
+  flex: 1,
+  justifyContent: "center",
+  alignItems: "center",
+  backgroundColor: "rgba(0,0,0,0.25)",
+ },
+ centeredContainer: {
+  flex: 1,
+  backgroundColor: Colors.primary,
+  justifyContent: "center",
+  alignItems: "center",
+  paddingHorizontal: Spacing.xl,
+ },
+ scrollContent: {
+  paddingHorizontal: Spacing.lg,
+  paddingTop: Spacing.md,
+  paddingBottom: Spacing.xxl,
+ },
+ card: {
+  backgroundColor: Colors.secondary,
+  borderRadius: BorderRadius.card,
+  padding: Spacing.lg,
+  ...Platform.select({
+   android: { elevation: 5 },
+   ios: {
+    shadowColor: Colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+   },
+  }),
+ },
+ cardTopRow: {
+  flexDirection: "row",
+  alignItems: "flex-start",
+  justifyContent: "space-between",
+  gap: Spacing.sm,
+  marginBottom: Spacing.xs,
+ },
+ cardName: {
+  ...Typography.heading1,
+  color: Colors.textInverse,
+  flex: 1,
+  minWidth: 0,
+ },
+ cardActions: {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: Spacing.xs,
+  marginTop: -Spacing.xs,
+  marginRight: -Spacing.xs,
+ },
+ cardActionButton: {
+  padding: Spacing.xs,
+  minWidth: 32,
+  minHeight: 32,
+  alignItems: "center",
+  justifyContent: "center",
+ },
+ cardAmount: {
+  fontSize: 28,
+  fontWeight: "700",
+  color: Colors.textInverse,
+  marginBottom: Spacing.sm,
+ },
+ cardMeta: {
+  ...Typography.bodySmall,
+  color: Colors.textInverse,
+  opacity: 0.85,
+  marginTop: Spacing.xs,
+ },
+ cardStoreName: {
+  ...Typography.body,
+  color: Colors.textInverse,
+  marginTop: Spacing.sm,
+  fontWeight: "600",
+ },
+ cardDiscount: {
+  ...Typography.bodySmall,
+  color: Colors.textInverse,
+  opacity: 0.85,
+  marginTop: Spacing.sm,
+ },
+ section: {
+  marginTop: Spacing.xl,
+ },
+ sectionTitle: {
+  ...Typography.heading2,
+  color: Colors.textPrimary,
+  marginBottom: Spacing.md,
+ },
+ imageRow: {
+  gap: Spacing.sm,
+ },
+ imageTile: {
+  width: IMAGE_TILE_SIZE,
+  height: IMAGE_TILE_SIZE,
+  borderRadius: BorderRadius.card,
+  overflow: "hidden",
+ },
+ imageThumb: {
+  width: IMAGE_TILE_SIZE,
+  height: IMAGE_TILE_SIZE,
+ },
+ productRow: {
+  paddingVertical: Spacing.md,
+  borderBottomWidth: 1,
+  borderBottomColor: Colors.inputBorder,
+ },
+ productHeader: {
+  flexDirection: "row",
+  justifyContent: "space-between",
+  alignItems: "flex-start",
+  gap: Spacing.sm,
+  marginBottom: Spacing.xs,
+ },
+ productName: {
+  ...Typography.body,
+  color: Colors.textPrimary,
+  fontWeight: "600",
+  flex: 1,
+ },
+ productMeta: {
+  flexDirection: "row",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: Spacing.xs,
+  marginTop: Spacing.xs,
+ },
+ productMetaText: {
+  ...Typography.bodySmall,
+  color: Colors.textSecondary,
+ },
+ productMetaDot: {
+  ...Typography.bodySmall,
+  color: Colors.textSecondary,
+ },
+ productDiscount: {
+  ...Typography.bodySmall,
+  color: Colors.error,
+  marginTop: Spacing.xs,
+ },
+ productCategoryRow: {
+  marginTop: Spacing.sm,
+  alignSelf: "flex-start",
+ },
+ productActions: {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: Spacing.xs,
+  marginLeft: Spacing.xs,
+ },
+ productActionButton: {
+  padding: Spacing.xs,
+  minWidth: 32,
+  minHeight: 32,
+  alignItems: "center",
+  justifyContent: "center",
+ },
+ productActionButtonPressed: {
+  opacity: 0.65,
+ },
+ chip: {
+  backgroundColor: Colors.secondary,
+  borderRadius: 999,
+  paddingVertical: 2,
+  paddingHorizontal: Spacing.sm,
+  alignSelf: "flex-start",
+  maxWidth: 130,
+ },
+ chipLabel: {
+  ...Typography.bodySmall,
+  color: Colors.textInverse,
+  fontWeight: "600",
+ },
+ errorTitle: {
+  ...Typography.heading2,
+  color: Colors.textPrimary,
+  textAlign: "center",
+  marginBottom: Spacing.xs,
+ },
+ errorSubtitle: {
+  ...Typography.body,
+  color: Colors.textSecondary,
+  textAlign: "center",
+  marginBottom: Spacing.xl,
+ },
+ goBackButton: {
+  backgroundColor: Colors.secondary,
+  paddingVertical: Spacing.md,
+  paddingHorizontal: Spacing.xl,
+  borderRadius: BorderRadius.button,
+ },
+ goBackLabel: {
+  ...Typography.buttonLabel,
+  color: Colors.textInverse,
+ },
+ lightboxBackdrop: {
+  flex: 1,
+  backgroundColor: "rgba(0,0,0,0.92)",
+  justifyContent: "center",
+  alignItems: "center",
+ },
+ lightboxImage: {
+  width: "100%",
+  height: "80%",
+ },
+});

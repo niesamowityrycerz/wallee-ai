@@ -1,0 +1,16 @@
+---
+description: Always-on mobile auth guardrails for Devise token auth
+alwaysApply: true
+---
+
+# Mobile Auth Guardrails
+
+- Keep auth state in `AuthProvider` as React Context. Do not model session state as generic server cache.
+- Store auth tokens only in `expo-secure-store`. Never store auth secrets in AsyncStorage.
+- Treat `access-token`, `client`, and `uid` as a required token set. Persist and clear them together.
+- Persist rotated Devise auth headers from responses so later authenticated requests stay valid.
+- Restore session state on app launch by validating stored tokens before trusting them.
+- Sign-out must always clear local session state, even if the remote sign-out request fails.
+- When the app confirms an unauthorized session, clear persisted tokens, clear in-memory auth state, and redirect to `/(public)/login`.
+- Keep auth-specific requests in `lib/auth/api.ts`. Regular backend requests should still go through the shared `apiClient`.
+- Protected flows should consume auth state from `useAuth()` and be guarded through routing layouts, not ad hoc screen checks.

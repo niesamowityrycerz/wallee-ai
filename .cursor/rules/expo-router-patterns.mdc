@@ -1,0 +1,17 @@
+---
+description: Always-on Expo Router navigation and routing guardrails
+alwaysApply: true
+---
+
+# Expo Router Guardrails
+
+- Use Expo Router's file-based routing and typed routes consistently. Prefer typed `href` values for navigation.
+- Keep route behavior in layouts and route files, but keep business logic in hooks, providers, or helpers.
+- Public routes belong under `app/(public)/`. Authenticated routes belong under `app/(protected)/`.
+- Use route groups for structure without affecting URL paths. Give each meaningful route group its own `_layout.tsx`.
+- Use `index.tsx` for collection or default roots and `[id].tsx` for detail routes with dynamic segments.
+- Pass stable identifiers in navigation params and load data in the destination screen. Do not pass serialized objects through route params.
+- Use `router.replace()` for redirects such as auth transitions. Use `router.back()` only when a back stack is expected.
+- Declare modal presentation in layouts and navigate to modal routes normally.
+- Protected flows should be guarded at the layout level, not only at the point of navigation.
+- When route structure changes, consider deep-link impact and keep the public/protected flow consistent.
