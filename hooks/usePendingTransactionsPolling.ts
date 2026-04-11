@@ -57,8 +57,8 @@ export function usePendingTransactionsPolling({
     );
     const shellIds = new Set(shells.map((s) => String(s.id)));
 
-    queryClient.setQueryData<TransactionsListResponse | undefined>(
-      queryKeys.transactions.list(userId),
+    queryClient.setQueriesData<TransactionsListResponse | undefined>(
+      { queryKey: queryKeys.transactions.listPrefix(userId) },
       (current) => {
         const existing = (current?.transactions ?? []).filter(
           (t) => !shellIds.has(String(t.id))

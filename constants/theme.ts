@@ -42,7 +42,7 @@ export const Typography = {
     lineHeight: 16,
   },
   buttonLabel: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: "700" as const,
     lineHeight: 20,
   },

@@ -67,8 +67,8 @@ export function useTransactionStatusPolling({
 
     let hasNewReadyTransactions = false;
 
-    queryClient.setQueryData<TransactionsListResponse | undefined>(
-      queryKeys.transactions.list(userId),
+    queryClient.setQueriesData<TransactionsListResponse | undefined>(
+      { queryKey: queryKeys.transactions.listPrefix(userId) },
       (current) => {
         if (!current) {
           return current;
@@ -106,7 +106,7 @@ export function useTransactionStatusPolling({
 
     if (hasNewReadyTransactions) {
       void queryClient.invalidateQueries({
-        queryKey: queryKeys.transactions.summary(userId),
+        queryKey: queryKeys.transactions.summaryPrefix(userId),
       });
     }
   }, [queryClient, statusQuery.data, userId]);

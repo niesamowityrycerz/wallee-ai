@@ -12,7 +12,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Colors, Typography, Spacing, BorderRadius } from "@/constants/theme";
 import { addTransactionManualCopy, transactionDetailCopy } from "@/constants/copy";
@@ -20,11 +19,17 @@ import { formatCategoryLabel } from "@/constants/categories";
 import { useAuth } from "@/lib/providers/AuthProvider";
 import { useCreateTransactionManually } from "@/hooks/useCreateTransactionManually";
 import { Snackbar } from "@/components/ui/Snackbar";
+import { DateRangePickBottomSheet } from "@/components/dashboard/DateRangePickBottomSheet";
 import {
   AddPositionBottomSheet,
   type PositionDraft,
 } from "@/components/dashboard/AddPositionBottomSheet";
 import { normalizeDecimalInput } from "@/lib/utils/normalizeDecimalInput";
+import {
+  formatDateDdMmYyyy,
+  parseDdMmYyyyToLocalDate,
+  startOfLocalDay,
+} from "@/lib/transactions/transactionsListFilters";
 
 const CURRENCIES = ["PLN", "EUR", "USD", "GBP"] as const;
 type Currency = (typeof CURRENCIES)[number];
@@ -46,7 +51,7 @@ export default function AddTransactionScreen() {
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState<Currency>("PLN");
   const [date, setDate] = useState(() => new Date());
-  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showDateCalendarSheet, setShowDateCalendarSheet] = useState(false);
   const [positions, setPositions] = useState<PositionDraft[]>([]);
   const [showAddPosition, setShowAddPosition] = useState(false);
   const [errorSnackbarVisible, setErrorSnackbarVisible] = useState(false);
@@ -75,14 +80,6 @@ export default function AddTransactionScreen() {
   const isSubmitting = createMutation.isPending;
   const isValid = name.trim().length > 0 && resolvedTotalPrice !== null;
 
-  const handleDateChange = useCallback(
-    (_event: DateTimePickerEvent, selectedDate?: Date) => {
-      if (Platform.OS === "android") setShowDatePicker(false);
-      if (selectedDate) setDate(selectedDate);
-    },
-    []
-  );
-
   const handleAddPosition = useCallback((position: PositionDraft) => {
     setPositions((prev) => [...prev, position]);
   }, []);
@@ -102,7 +99,7 @@ export default function AddTransactionScreen() {
         title: name.trim(),
         ...(storeName.trim() ? { store_name: storeName.trim() } : {}),
         total_price: resolvedTotalPrice,
-        currency: currency.toLowerCase(),
+        currency: currency,
         transaction_date: transactionDate,
         positions: positions.map((p) => ({
           name: p.name,
@@ -180,7 +177,7 @@ export default function AddTransactionScreen() {
             <Text style={styles.fieldLabel}>{addTransactionManualCopy.dateLabel}</Text>
             <Pressable
               style={styles.dateRow}
-              onPress={() => setShowDatePicker(true)}
+              onPress={() => setShowDateCalendarSheet(true)}
               accessibilityRole="button"
               accessibilityLabel={`Transaction date: ${formatDisplayDate(date)}`}
             >
@@ -191,27 +188,6 @@ export default function AddTransactionScreen() {
               />
               <Text style={styles.dateText}>{formatDisplayDate(date)}</Text>
             </Pressable>
-            {showDatePicker && (
-              <View style={styles.datePickerContainer}>
-                <DateTimePicker
-                  value={date}
-                  mode="date"
-                  display={Platform.OS === "ios" ? "inline" : "default"}
-                  onChange={handleDateChange}
-                  themeVariant="light"
-                  style={styles.datePicker}
-                />
-                {Platform.OS === "ios" && (
-                  <Pressable
-                    style={styles.datePickerDone}
-                    onPress={() => setShowDatePicker(false)}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.datePickerDoneLabel}>Done</Text>
-                  </Pressable>
-                )}
-              </View>
-            )}
           </View>
 
           <View style={styles.field}>
@@ -338,6 +314,19 @@ export default function AddTransactionScreen() {
         onAdd={handleAddPosition}
       />
 
+      <DateRangePickBottomSheet
+        visible={showDateCalendarSheet}
+        mode="single"
+        onClose={() => setShowDateCalendarSheet(false)}
+        onApply={(range) => {
+          setDate(startOfLocalDay(parseDdMmYyyyToLocalDate(range.start_date)));
+        }}
+        initialRange={{
+          start_date: formatDateDdMmYyyy(date),
+          end_date: formatDateDdMmYyyy(date),
+        }}
+      />
+
       <Snackbar
         message={addTransactionManualCopy.submitError}
         visible={errorSnackbarVisible}
@@ -454,28 +443,6 @@ const styles = StyleSheet.create({
   dateText: {
     ...Typography.body,
     color: Colors.textPrimary,
-  },
-  datePickerContainer: {
-    marginTop: Spacing.sm,
-    backgroundColor: "#FFFFFF",
-    borderRadius: BorderRadius.card,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: Colors.inputBorder,
-  },
-  datePicker: {
-    backgroundColor: "#FFFFFF",
-  },
-  datePickerDone: {
-    alignSelf: "flex-end",
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.inputBorder,
-  },
-  datePickerDoneLabel: {
-    ...Typography.buttonLabel,
-    color: Colors.secondary,
   },
   positionsSection: {
     marginTop: Spacing.sm,

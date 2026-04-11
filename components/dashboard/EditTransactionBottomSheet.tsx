@@ -14,13 +14,18 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Colors, Typography, Spacing, BorderRadius } from "@/constants/theme";
 import { addTransactionManualCopy, editTransactionCopy } from "@/constants/copy";
 import type { Transaction } from "@/lib/api/types";
 import { updateTransactionRequestSchema } from "@/lib/schemas/updateTransaction";
 import { useUpdateTransaction } from "@/hooks/useUpdateTransaction";
+import { DateRangePickBottomSheet } from "@/components/dashboard/DateRangePickBottomSheet";
+import {
+  formatDateDdMmYyyy,
+  parseDdMmYyyyToLocalDate,
+  startOfLocalDay,
+} from "@/lib/transactions/transactionsListFilters";
 
 const SHEET_HEIGHT = Math.round(Dimensions.get("window").height * 0.92);
 
@@ -86,7 +91,7 @@ export function EditTransactionBottomSheet({
   const [currency, setCurrency] = useState<Currency>("pln");
   const [date, setDate] = useState(() => new Date());
   const [totalDiscount, setTotalDiscount] = useState("");
-  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showDateCalendarSheet, setShowDateCalendarSheet] = useState(false);
   const sheetTranslateY = useRef(new Animated.Value(SHEET_HEIGHT)).current;
   const prevVisibleRef = useRef(false);
   const updateMutation = useUpdateTransaction();
@@ -110,7 +115,7 @@ export function EditTransactionBottomSheet({
     }).start(({ finished }) => {
       if (finished) {
         setIsMounted(false);
-        setShowDatePicker(false);
+        setShowDateCalendarSheet(false);
         updateMutation.reset();
       }
     });
@@ -129,18 +134,10 @@ export function EditTransactionBottomSheet({
           ? String(transaction.total_discount)
           : ""
       );
-      setShowDatePicker(false);
+      setShowDateCalendarSheet(false);
     }
     prevVisibleRef.current = visible;
   }, [visible, transaction]);
-
-  const handleDateChange = useCallback(
-    (_event: DateTimePickerEvent, selectedDate?: Date) => {
-      if (Platform.OS === "android") setShowDatePicker(false);
-      if (selectedDate) setDate(selectedDate);
-    },
-    []
-  );
 
   const parsedAmount = Number(amount);
   const totalDiscountTrimmed = totalDiscount.trim();
@@ -333,7 +330,7 @@ export function EditTransactionBottomSheet({
                 <Text style={styles.fieldLabel}>{addTransactionManualCopy.dateLabel}</Text>
                 <Pressable
                   style={styles.dateRow}
-                  onPress={() => setShowDatePicker(true)}
+                  onPress={() => setShowDateCalendarSheet(true)}
                   accessibilityRole="button"
                   accessibilityLabel={`Transaction date: ${formatDisplayDate(date)}`}
                 >
@@ -344,29 +341,6 @@ export function EditTransactionBottomSheet({
                   />
                   <Text style={styles.dateText}>{formatDisplayDate(date)}</Text>
                 </Pressable>
-                {showDatePicker && (
-                  <View style={styles.datePickerContainer}>
-                    <DateTimePicker
-                      value={date}
-                      mode="date"
-                      display={Platform.OS === "ios" ? "inline" : "default"}
-                      onChange={handleDateChange}
-                      themeVariant="light"
-                      style={styles.datePicker}
-                    />
-                    {Platform.OS === "ios" && (
-                      <Pressable
-                        style={styles.datePickerDone}
-                        onPress={() => setShowDatePicker(false)}
-                        accessibilityRole="button"
-                      >
-                        <Text style={styles.datePickerDoneLabel}>
-                          {editTransactionCopy.datePickerDone}
-                        </Text>
-                      </Pressable>
-                    )}
-                  </View>
-                )}
               </View>
 
             <View style={styles.footer}>
@@ -389,6 +363,20 @@ export function EditTransactionBottomSheet({
           </ScrollView>
           </SheetScrollWrapper>
         </Animated.View>
+
+        <DateRangePickBottomSheet
+          presentation="overlay"
+          visible={showDateCalendarSheet}
+          mode="single"
+          onClose={() => setShowDateCalendarSheet(false)}
+          onApply={(range) => {
+            setDate(startOfLocalDay(parseDdMmYyyyToLocalDate(range.start_date)));
+          }}
+          initialRange={{
+            start_date: formatDateDdMmYyyy(date),
+            end_date: formatDateDdMmYyyy(date),
+          }}
+        />
       </View>
     </Modal>
   );
@@ -513,28 +501,6 @@ const styles = StyleSheet.create({
   dateText: {
     ...Typography.body,
     color: Colors.textPrimary,
-  },
-  datePickerContainer: {
-    marginTop: Spacing.sm,
-    backgroundColor: "#FFFFFF",
-    borderRadius: BorderRadius.card,
-    overflow: "hidden",
-    borderWidth: 1,
-    borderColor: Colors.inputBorder,
-  },
-  datePicker: {
-    backgroundColor: "#FFFFFF",
-  },
-  datePickerDone: {
-    alignSelf: "flex-end",
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.inputBorder,
-  },
-  datePickerDoneLabel: {
-    ...Typography.buttonLabel,
-    color: Colors.secondary,
   },
   footer: {
     marginHorizontal: -Spacing.lg,

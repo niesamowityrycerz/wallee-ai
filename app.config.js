@@ -10,12 +10,15 @@ if (isProductionBuild) {
 
 const appJson = require("./app.json");
 
+const extraFromAppJson = appJson.expo.extra ?? {};
+
 module.exports = () => ({
   ...appJson,
   expo: {
     ...appJson.expo,
     extra: {
-      apiUrl: process.env.EXPO_PUBLIC_API_URL,
+      ...extraFromAppJson,
+      apiUrl: process.env.EXPO_PUBLIC_API_URL ?? extraFromAppJson.apiUrl,
     },
   },
 });

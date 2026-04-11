@@ -28,6 +28,20 @@ export interface TransactionsListResponse {
   transactions: Transaction[];
 }
 
+/** Query params for GET .../transactions (see backend-endpoints/get_transactions.md). */
+export interface TransactionsListFilters {
+  currency: string;
+  start_date: string;
+  end_date: string;
+}
+
+/** Query params for GET .../transactions/summary (see backend-endpoints/get_transactions_summary.md). */
+export interface TransactionsSummaryFilters {
+  currency: string;
+  from_date: string;
+  to_date: string;
+}
+
 export type TransactionStatusSummary = Pick<Transaction, "id" | "user_id" | "status">;
 
 export interface TransactionStatusesResponse {
@@ -37,6 +51,7 @@ export interface TransactionStatusesResponse {
 export interface TransactionsSummary {
   from_date: string;
   to_date: string;
+  currency: string;
   transaction_count: number;
   totals: Record<string, number>;
 }

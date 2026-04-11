@@ -31,8 +31,8 @@ export function useUpdateTransaction() {
         queryKeys.transactions.detail(variables.userId, variables.transactionId),
         (old) => (old ? { ...old, ...data } : data)
       );
-      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.list(variables.userId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.summary(variables.userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.listPrefix(variables.userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.summaryPrefix(variables.userId) });
     },
   });
 }

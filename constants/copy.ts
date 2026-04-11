@@ -61,6 +61,22 @@ export const dashboardCopy = {
   transactionStatusReady: "Ready",
   transactionStatusFailed: "Failed",
   closeSheetAccessibilityLabel: "Close",
+  currencyPln: "PLN",
+  currencyUsd: "USD",
+  currencyEur: "EUR",
+  currencyGbp: "GBP",
+  dateRangeThisMonth: "This month",
+  dateRangeToday: "Today",
+  dateRangePick: "Pick",
+  dateRangePickSheetTitle: "Choose date range",
+  dateRangePickHint: "Tap a start day, then an end day. Tap one day twice for a single day.",
+  dateRangePickFromLabel: "From",
+  dateRangePickToLabel: "To",
+  dateRangePickApply: "Apply",
+  singleDatePickSheetTitle: "Choose date",
+  singleDatePickHint: "Tap a day to select it.",
+  filterByCurrency: "Filter by currency",
+  filterByDateRange: "Filter by date range",
 } as const;
 
 export const transactionDetailCopy = {

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Pressable,
   Animated,
 } from "react-native";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,7 +24,20 @@ import { fetchTransaction } from "@/hooks/useTransaction";
 import { ShimmerBlock } from "@/components/ui/ShimmerBlock";
 import { queryKeys } from "@/lib/api/queryKeys";
 import type { Transaction, TransactionStatus } from "@/lib/api/types";
+import {
+  DASHBOARD_CURRENCIES,
+  DASHBOARD_DATE_RANGE_PRESETS,
+  buildTransactionsListFilters,
+  getInitialRangeForDatePickSheet,
+  parseDdMmYyyyToLocalDate,
+  resolveDashboardDateRange,
+  toTransactionsSummaryFilters,
+  type DashboardCurrency,
+  type DashboardDateRangePreset,
+  type PickedDateRange,
+} from "@/lib/transactions/transactionsListFilters";
 import { AddTransactionBottomSheet } from "@/components/dashboard/AddTransactionBottomSheet";
+import { DateRangePickBottomSheet } from "@/components/dashboard/DateRangePickBottomSheet";
 import { Snackbar } from "@/components/ui/Snackbar";
 
 function ReceiptsEvaluatingBanner() {
@@ -66,10 +80,39 @@ function formatMonthDay(date: Date): string {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function formatTotalsDisplay(totals: Record<string, number>): string {
+function formatTotalsDisplay(totals: Record<string, number>, currencyWhenEmpty?: string): string {
   const entries = Object.entries(totals);
-  if (entries.length === 0) return "0.00";
+  if (entries.length === 0) {
+    if (typeof currencyWhenEmpty === "string" && currencyWhenEmpty.length > 0) {
+      return `0.00 ${currencyWhenEmpty}`;
+    }
+    return "0.00";
+  }
   return entries.map(([currency, amount]) => `${amount.toFixed(2)} ${currency}`).join("\n");
+}
+
+function dashboardCurrencyLabel(currency: DashboardCurrency): string {
+  switch (currency) {
+    case "PLN":
+      return dashboardCopy.currencyPln;
+    case "USD":
+      return dashboardCopy.currencyUsd;
+    case "EUR":
+      return dashboardCopy.currencyEur;
+    case "GBP":
+      return dashboardCopy.currencyGbp;
+  }
+}
+
+function dashboardDateRangeLabel(preset: DashboardDateRangePreset): string {
+  switch (preset) {
+    case "this_month":
+      return dashboardCopy.dateRangeThisMonth;
+    case "today":
+      return dashboardCopy.dateRangeToday;
+    case "pick":
+      return dashboardCopy.dateRangePick;
+  }
 }
 
 function formatTransactionDate(transaction_date: string): string {
@@ -172,16 +215,37 @@ export default function DashboardScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { transactionAdded } = useLocalSearchParams<{ transactionAdded?: string }>();
-  const { data, isLoading, isError } = useTransactions(user?.id);
-  const { data: summaryData, isLoading: isSummaryLoading } = useTransactionsSummary(user?.id);
+  const [selectedCurrency, setSelectedCurrency] = useState<DashboardCurrency>("PLN");
+  const [selectedDateRange, setSelectedDateRange] = useState<DashboardDateRangePreset>("this_month");
+  const [pickedRange, setPickedRange] = useState<PickedDateRange | null>(null);
+  const [datePickSheetVisible, setDatePickSheetVisible] = useState(false);
+  const listFilters = useMemo(
+    () => buildTransactionsListFilters(selectedCurrency, selectedDateRange, pickedRange),
+    [selectedCurrency, selectedDateRange, pickedRange]
+  );
+  const summaryFilters = useMemo(() => toTransactionsSummaryFilters(listFilters), [listFilters]);
+  const { data, isLoading, isError } = useTransactions(user?.id, listFilters);
+  const { data: summaryData, isLoading: isSummaryLoading } = useTransactionsSummary(user?.id, summaryFilters);
   const [isSheetVisible, setIsSheetVisible] = useState(false);
   const [snackbarMessage, setSnackbarMessage] = useState<string>("");
   const [isSnackbarVisible, setIsSnackbarVisible] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
   const [receiptsEvaluating, setReceiptsEvaluating] = useState(false);
-  const { start, end } = getCurrentMonthRange();
+  const cardDateRangeStrings = useMemo(
+    () => resolveDashboardDateRange(selectedDateRange, pickedRange),
+    [selectedDateRange, pickedRange]
+  );
+  const datePickInitialRange = useMemo(
+    () => getInitialRangeForDatePickSheet(selectedDateRange, pickedRange),
+    [selectedDateRange, pickedRange]
+  );
+  const cardRangeStart = parseDdMmYyyyToLocalDate(cardDateRangeStrings.start_date);
+  const cardRangeEnd = parseDdMmYyyyToLocalDate(cardDateRangeStrings.end_date);
   const daysLeft = getDaysTillEndOfMonth();
-  const spentDisplay = formatTotalsDisplay(summaryData?.totals ?? {});
+  const spentDisplay = formatTotalsDisplay(
+    summaryData?.totals ?? {},
+    summaryData?.currency ?? summaryFilters.currency
+  );
 
   const transactions = data?.transactions ?? [];
   const isEmpty = !isLoading && !isError && transactions.length === 0;
@@ -193,8 +257,8 @@ export default function DashboardScreen() {
   useEffect(() => {
     if (transactionAdded !== "1") return;
     if (typeof user?.id === "number") {
-      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.list(user.id) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.summary(user.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.listPrefix(user.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.summaryPrefix(user.id) });
     }
     showSnackbar(dashboardCopy.transactionAdded);
     router.setParams({ transactionAdded: undefined });
@@ -239,6 +303,19 @@ export default function DashboardScreen() {
     setIsSnackbarVisible(false);
   }, []);
 
+  const handleCurrencySelect = useCallback((currency: DashboardCurrency) => {
+    setSelectedCurrency(currency);
+  }, []);
+
+  const handleDateRangePicked = useCallback((range: PickedDateRange) => {
+    setPickedRange(range);
+    setSelectedDateRange("pick");
+  }, []);
+
+  const closeDatePickSheet = useCallback(() => {
+    setDatePickSheetVisible(false);
+  }, []);
+
   async function handleTransactionPress(item: Transaction): Promise<void> {
     if (isNavigating) return;
     setIsNavigating(true);
@@ -263,18 +340,85 @@ export default function DashboardScreen() {
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>{dashboardCopy.spendings}</Text>
           </View>
-          <Text style={styles.dateRange}>
-            {formatMonthDay(start)} – {formatMonthDay(end)}
-          </Text>
+          <View style={styles.dateRangeBlock}>
+            <Text style={styles.dateRange} numberOfLines={1}>
+              {formatMonthDay(cardRangeStart)} – {formatMonthDay(cardRangeEnd)}
+            </Text>
+            {selectedDateRange === "this_month" ? (
+              <Text style={styles.daysLeftBesideRange} numberOfLines={2}>
+                {daysLeft} {dashboardCopy.daysTillEndOfMonth}
+              </Text>
+            ) : null}
+          </View>
           {isSummaryLoading ? (
             <ShimmerBlock width="60%" height={40} style={styles.amountShimmer} />
           ) : (
             <Text style={styles.amount}>{spentDisplay}</Text>
           )}
-          <View style={styles.footerRow}>
-            <Text style={styles.daysLeft}>
-              {daysLeft} {dashboardCopy.daysTillEndOfMonth}
-            </Text>
+          <View style={styles.filterChipsRow} accessibilityRole="radiogroup" accessibilityLabel={dashboardCopy.filterByCurrency}>
+            {DASHBOARD_CURRENCIES.map((currency) => {
+              const isActive = selectedCurrency === currency;
+              return (
+                <Pressable
+                  key={currency}
+                  style={[styles.filterChip, isActive ? styles.filterChipActive : styles.filterChipInactive]}
+                  onPress={() => handleCurrencySelect(currency)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isActive }}
+                  accessibilityLabel={dashboardCurrencyLabel(currency)}
+                >
+                  <Text style={[styles.filterChipLabel, isActive ? styles.filterChipLabelActive : styles.filterChipLabelInactive]}>
+                    {dashboardCurrencyLabel(currency)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={styles.filterChipsRow} accessibilityRole="radiogroup" accessibilityLabel={dashboardCopy.filterByDateRange}>
+            {DASHBOARD_DATE_RANGE_PRESETS.map((preset) => {
+              const isActive = selectedDateRange === preset;
+              return (
+                <Pressable
+                  key={preset}
+                  style={[styles.filterChip, isActive ? styles.filterChipActive : styles.filterChipInactive]}
+                  onPress={() => {
+                    if (preset === "pick") {
+                      setDatePickSheetVisible(true);
+                      return;
+                    }
+                    setSelectedDateRange(preset);
+                  }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: isActive }}
+                  accessibilityLabel={dashboardDateRangeLabel(preset)}
+                >
+                  {preset === "pick" ? (
+                    <View style={styles.pickChipInner}>
+                      <MaterialCommunityIcons
+                        name="calendar-month-outline"
+                        size={15}
+                        color={isActive ? Colors.secondary : Colors.textInverse}
+                      />
+                      <Text
+                        style={[styles.filterChipLabel, isActive ? styles.filterChipLabelActive : styles.filterChipLabelInactive]}
+                        numberOfLines={1}
+                      >
+                        {dashboardDateRangeLabel(preset)}
+                      </Text>
+                    </View>
+                  ) : (
+                    <Text
+                      style={[styles.filterChipLabel, isActive ? styles.filterChipLabelActive : styles.filterChipLabelInactive]}
+                      numberOfLines={2}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                    >
+                      {dashboardDateRangeLabel(preset)}
+                    </Text>
+                  )}
+                </Pressable>
+              );
+            })}
           </View>
         </View>
       </View>
@@ -337,6 +481,12 @@ export default function DashboardScreen() {
         userId={user!.id}
         onAddManually={handleAddManually}
       />
+      <DateRangePickBottomSheet
+        visible={datePickSheetVisible}
+        onClose={closeDatePickSheet}
+        onApply={handleDateRangePicked}
+        initialRange={datePickInitialRange}
+      />
       <Snackbar
         message={snackbarMessage}
         visible={isSnackbarVisible}
@@ -387,11 +537,27 @@ const styles = StyleSheet.create({
     ...Typography.heading1,
     color: Colors.textInverse,
   },
+  dateRangeBlock: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
   dateRange: {
     ...Typography.bodySmall,
     color: Colors.textInverse,
     opacity: 0.9,
-    marginBottom: Spacing.sm,
+    flex: 1,
+    minWidth: 0,
+  },
+  daysLeftBesideRange: {
+    ...Typography.bodySmall,
+    color: Colors.textInverse,
+    opacity: 0.85,
+    flexShrink: 0,
+    textAlign: "right",
+    maxWidth: "55%",
   },
   amount: {
     fontSize: 32,
@@ -402,15 +568,43 @@ const styles = StyleSheet.create({
   amountShimmer: {
     marginBottom: Spacing.sm,
   },
-  footerRow: {
+  filterChipsRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: Spacing.md,
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
   },
-  daysLeft: {
-    ...Typography.body,
+  filterChip: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: BorderRadius.button,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  filterChipActive: {
+    backgroundColor: Colors.primary,
+  },
+  filterChipInactive: {
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: Colors.primary,
+  },
+  filterChipLabel: {
+    ...Typography.buttonLabel,
+    textAlign: "center",
+  },
+  filterChipLabelActive: {
+    color: Colors.secondary,
+  },
+  filterChipLabelInactive: {
     color: Colors.textInverse,
+  },
+  pickChipInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.xs,
   },
   content: {
     flex: 1,
