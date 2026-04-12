@@ -1,8 +1,17 @@
-import { View, Text, StyleSheet, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Colors, Typography, Spacing, BorderRadius } from "@/constants/theme";
+import { profileCopy } from "@/constants/copy";
+import { BorderRadius, Colors, Spacing, Typography } from "@/constants/theme";
 import { useAuth } from "@/lib/providers/AuthProvider";
-import { placeholderCopy } from "@/constants/copy";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+const CHEVRON_SIZE = 22;
 
 export default function ProfileScreen() {
   const { signOut } = useAuth();
@@ -10,14 +19,36 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <View style={styles.content}>
-        <Text style={styles.placeholder}>{placeholderCopy.toBeImplemented}</Text>
+        <Text style={styles.screenTitle}>{profileCopy.screenTitle}</Text>
+
+        {/* <Text style={styles.sectionTitle}>{profileCopy.settingsSectionTitle}</Text> */}
+        <View style={styles.group}>
+          <Pressable
+            style={({ pressed }) => [
+              styles.settingsRow,
+              pressed && styles.settingsRowPressed,
+            ]}
+            onPress={() => router.push("/(protected)/settings")}
+            accessibilityRole="button"
+            accessibilityLabel={profileCopy.settingsRowLabel}
+          >
+            <Text style={styles.settingsRowLabel}>{profileCopy.settingsRowLabel}</Text>
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={CHEVRON_SIZE}
+              color={Colors.textSecondary}
+            />
+          </Pressable>
+        </View>
+
+        <View style={styles.spacer} />
+
         <Pressable
-          style={styles.logOutButton}
           onPress={() => signOut()}
           accessibilityRole="button"
-          accessibilityLabel="Log out"
+          accessibilityLabel={profileCopy.logOut}
         >
-          <Text style={styles.logOutButtonText}>Log out</Text>
+          <Text style={styles.logOutText}>{profileCopy.logOut}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -31,22 +62,50 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
   },
-  placeholder: {
-    ...Typography.body,
-    color: Colors.textSecondary,
+  screenTitle: {
+    fontSize: 34,
+    fontWeight: "700",
+    lineHeight: 40,
+    color: Colors.textPrimary,
     marginBottom: Spacing.xl,
   },
-  logOutButton: {
-    backgroundColor: Colors.black,
-    borderRadius: BorderRadius.button,
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.xl,
+  // sectionTitle: {
+  //   ...Typography.heading2,
+  //   color: Colors.textPrimary,
+  //   marginBottom: Spacing.sm,
+  // },
+  group: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.textSecondary,
+    borderRadius: BorderRadius.card,
+    backgroundColor: Colors.primary,
+    overflow: "hidden",
   },
-  logOutButtonText: {
-    ...Typography.buttonLabel,
-    color: Colors.textInverse,
+  settingsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+  },
+  settingsRowPressed: {
+    opacity: 0.7,
+  },
+  settingsRowLabel: {
+    ...Typography.body,
+    color: Colors.textPrimary,
+  },
+  spacer: {
+    flex: 1,
+  },
+  logOutText: {
+    ...Typography.body,
+    color: Colors.textSecondary,
+    textDecorationLine: "underline",
+    textAlign: "center",
+    marginBottom: Spacing.lg,
   },
 });

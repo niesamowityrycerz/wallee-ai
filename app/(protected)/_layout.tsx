@@ -23,7 +23,9 @@ export default function ProtectedLayout() {
       screenOptions={{
         headerShown: false,
       }}
-    />
+    >
+      <Stack.Screen name="(tabs)" options={{ headerBackTitle: "" }} />
+    </Stack>
   );
 }
 

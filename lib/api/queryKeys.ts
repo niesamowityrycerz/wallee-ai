@@ -5,6 +5,9 @@
 import type { TransactionsListFilters, TransactionsSummaryFilters } from "@/lib/api/types";
 
 export const queryKeys = {
+  userSettings: {
+    detail: (userId: number) => ["userSettings", "detail", userId] as const,
+  },
   transactions: {
     all: ["transactions"] as const,
     list: (userId: number, filters: TransactionsListFilters) =>

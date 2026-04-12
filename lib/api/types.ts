@@ -6,6 +6,13 @@ export type TransactionId = number | string;
 
 export type TransactionStatus = "in_progress" | "ready" | "failed";
 
+/** Per–VAT-group line from receipt summary (`GET .../transactions/:id`). */
+export interface TransactionVatComponent {
+  vat_group: string;
+  rate_percent: number;
+  vat_amount: number;
+}
+
 export interface Transaction {
   id: TransactionId;
   user_id: number;
@@ -18,6 +25,10 @@ export interface Transaction {
   receipt_image_url?: string | null;
   image_urls?: string[];
   total_discount?: number | null;
+  /** Present on list and detail; `null` when not extracted. */
+  total_vat?: number | null;
+  /** Only on single-transaction response; omitted or empty on list. */
+  vat_components?: TransactionVatComponent[];
   products?: TransactionProduct[];
   created_at?: string;
   updated_at?: string;
@@ -53,6 +64,8 @@ export interface TransactionsSummary {
   to_date: string;
   currency: string;
   transaction_count: number;
+  /** Sum of per-transaction VAT for the same filtered set; missing VAT counts as 0. */
+  total_vat: number;
   totals: Record<string, number>;
 }
 
@@ -85,5 +98,17 @@ export interface DestroyPositionResponse {
 
 export interface PendingTransactionsResponse {
   pending_transactions: number[];
+}
+
+/** `GET/PATCH .../users/:id/user_setting` */
+export interface UserSetting {
+  currency: string;
+  show_vat_details: boolean;
+  updated_at: string;
+}
+
+export interface PatchUserSettingBody {
+  currency?: string;
+  show_vat_details?: boolean;
 }
 

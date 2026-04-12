@@ -1,6 +1,8 @@
 import { EditPositionBottomSheet } from "@/components/dashboard/EditPositionBottomSheet";
 import { EditTransactionBottomSheet } from "@/components/dashboard/EditTransactionBottomSheet";
+import { VatDetailsBottomSheet } from "@/components/dashboard/VatDetailsBottomSheet";
 import { Snackbar } from "@/components/ui/Snackbar";
+import { ZoomableImageLightbox } from "@/components/ui/ZoomableImageLightbox";
 import { editTransactionCopy, transactionDetailCopy } from "@/constants/copy";
 import { BorderRadius, Colors, Spacing, Typography } from "@/constants/theme";
 import { useDeleteTransaction } from "@/hooks/useDeleteTransaction";
@@ -8,6 +10,8 @@ import { useDeleteTransactionPosition } from "@/hooks/useDeleteTransactionPositi
 import { useTransaction } from "@/hooks/useTransaction";
 import type { TransactionProduct } from "@/lib/api/types";
 import { useAuth } from "@/lib/providers/AuthProvider";
+import { useUserSettings } from "@/lib/providers/UserSettingsProvider";
+import { formatTransactionVatDetailLine } from "@/lib/transactions/transactionVatDisplay";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -56,7 +60,7 @@ function headerOptions(title: string) {
   headerTintColor: Colors.textPrimary,
   headerStyle: { backgroundColor: Colors.primary },
   headerShadowVisible: false,
-  headerBackTitle: "",
+  headerBackTitleVisible: false,
  } as const;
 }
 
@@ -149,6 +153,7 @@ function ProductRow({
 export default function TransactionDetailScreen() {
  const { id } = useLocalSearchParams<{ id: string }>();
  const { user } = useAuth();
+ const { showVatDetails: showVatDetailsSetting } = useUserSettings();
  const { data, isLoading, isError } = useTransaction(user?.id, id);
  const deleteTransaction = useDeleteTransaction();
  const deletePosition = useDeleteTransactionPosition();
@@ -158,6 +163,7 @@ export default function TransactionDetailScreen() {
  const [editTransactionErrorVisible, setEditTransactionErrorVisible] = useState(false);
  const [deleteErrorVisible, setDeleteErrorVisible] = useState(false);
  const [deletePositionErrorVisible, setDeletePositionErrorVisible] = useState(false);
+ const [vatDetailsVisible, setVatDetailsVisible] = useState(false);
 
  function requestDeleteTransaction(): void {
   Alert.alert(
@@ -234,6 +240,11 @@ export default function TransactionDetailScreen() {
  const hasProducts = (data.products?.length ?? 0) > 0;
  const hasDiscount = data.total_discount != null && Number(data.total_discount) > 0;
  const isMutationPending = deleteTransaction.isPending || deletePosition.isPending;
+ const showVatDetailsIcon =
+  showVatDetailsSetting &&
+  data.total_vat != null &&
+  data.total_vat !== 0 &&
+  (data.vat_components?.length ?? 0) > 0;
 
  return (
   <>
@@ -272,6 +283,22 @@ export default function TransactionDetailScreen() {
        ) : null}
       </View>
       <Text style={styles.cardAmount}>{formatAmount(data.amount, data.currency)}</Text>
+      {showVatDetailsSetting ? (
+       <View style={styles.cardVatRow}>
+        <Text style={styles.cardVat}>{formatTransactionVatDetailLine(data.total_vat, data.currency)}</Text>
+        {showVatDetailsIcon ? (
+         <Pressable
+          onPress={() => setVatDetailsVisible(true)}
+          hitSlop={12}
+          style={styles.cardVatIconButton}
+          accessibilityRole="button"
+          accessibilityLabel={transactionDetailCopy.vatDetailsIconAccessibilityLabel}
+         >
+          <MaterialCommunityIcons name="information-outline" size={22} color={Colors.textInverse} />
+         </Pressable>
+        ) : null}
+       </View>
+      ) : null}
       {data.transaction_date ? <Text style={styles.cardMeta}>{formatDate(data.transaction_date)}</Text> : null}
       {data.store_name ? <Text style={styles.cardStoreName}>{data.store_name}</Text> : null}
       {data.store_address ? <Text style={styles.cardMeta}>{data.store_address}</Text> : null}
@@ -293,7 +320,7 @@ export default function TransactionDetailScreen() {
           style={styles.imageTile}
           onPress={() => setLightboxUri(uri)}
           accessibilityRole="button"
-          accessibilityLabel={`Receipt ${index + 1}`}
+          accessibilityLabel={`${transactionDetailCopy.receiptThumbnailLabelPrefix} ${index + 1}`}
          >
           <Image source={{ uri }} style={styles.imageThumb} resizeMode="cover" />
          </Pressable>
@@ -326,17 +353,20 @@ export default function TransactionDetailScreen() {
      </View>
     </Modal>
 
-    {/* Lightbox */}
-    <Modal visible={lightboxUri !== null} transparent animationType="fade" statusBarTranslucent>
-     <Pressable
-      style={styles.lightboxBackdrop}
-      onPress={() => setLightboxUri(null)}
-      accessibilityRole="button"
-      accessibilityLabel="Close image"
-     >
-      {lightboxUri ? <Image source={{ uri: lightboxUri }} style={styles.lightboxImage} resizeMode="contain" /> : null}
-     </Pressable>
-    </Modal>
+    <ZoomableImageLightbox
+     visible={lightboxUri !== null}
+     uri={lightboxUri}
+     onClose={() => setLightboxUri(null)}
+    />
+
+    {showVatDetailsSetting ? (
+     <VatDetailsBottomSheet
+      visible={vatDetailsVisible}
+      onClose={() => setVatDetailsVisible(false)}
+      currency={data.currency}
+      components={data.vat_components ?? []}
+     />
+    ) : null}
 
     {user?.id != null ? (
      <>
@@ -448,7 +478,27 @@ const styles = StyleSheet.create({
   fontSize: 28,
   fontWeight: "700",
   color: Colors.textInverse,
+  marginBottom: Spacing.xs,
+ },
+ cardVatRow: {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: Spacing.sm,
   marginBottom: Spacing.sm,
+ },
+ cardVat: {
+  ...Typography.bodySmall,
+  color: Colors.textInverse,
+  opacity: 0.9,
+  flex: 1,
+  minWidth: 0,
+ },
+ cardVatIconButton: {
+  padding: Spacing.xs,
+  minWidth: 36,
+  minHeight: 36,
+  alignItems: "center",
+  justifyContent: "center",
  },
  cardMeta: {
   ...Typography.bodySmall,
@@ -581,15 +631,5 @@ const styles = StyleSheet.create({
  goBackLabel: {
   ...Typography.buttonLabel,
   color: Colors.textInverse,
- },
- lightboxBackdrop: {
-  flex: 1,
-  backgroundColor: "rgba(0,0,0,0.92)",
-  justifyContent: "center",
-  alignItems: "center",
- },
- lightboxImage: {
-  width: "100%",
-  height: "80%",
  },
 });

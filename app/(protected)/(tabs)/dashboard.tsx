@@ -16,6 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Colors, Typography, Spacing, BorderRadius } from "@/constants/theme";
 import { dashboardCopy, transactionDetailCopy } from "@/constants/copy";
 import { useAuth } from "@/lib/providers/AuthProvider";
+import { useUserSettings } from "@/lib/providers/UserSettingsProvider";
 import { useTransactions } from "@/hooks/useTransactions";
 import { useTransactionsSummary } from "@/hooks/useTransactionsSummary";
 import { useTransactionStatusPolling } from "@/hooks/useTransactionStatusPolling";
@@ -36,6 +37,7 @@ import {
   type DashboardDateRangePreset,
   type PickedDateRange,
 } from "@/lib/transactions/transactionsListFilters";
+import { formatTransactionVatListLine } from "@/lib/transactions/transactionVatDisplay";
 import { AddTransactionBottomSheet } from "@/components/dashboard/AddTransactionBottomSheet";
 import { DateRangePickBottomSheet } from "@/components/dashboard/DateRangePickBottomSheet";
 import { Snackbar } from "@/components/ui/Snackbar";
@@ -159,9 +161,10 @@ function getTransactionStatusColor(status: TransactionStatus): string {
 type TransactionRowProps = {
   item: Transaction;
   onPress?: () => void;
+  showVatDetails: boolean;
 };
 
-function TransactionRow({ item, onPress }: TransactionRowProps) {
+function TransactionRow({ item, onPress, showVatDetails }: TransactionRowProps) {
   if (item.status === "in_progress") {
     return (
       <View style={styles.transactionRow} accessible accessibilityLabel="Transaction in progress">
@@ -170,7 +173,10 @@ function TransactionRow({ item, onPress }: TransactionRowProps) {
           <ShimmerBlock width="35%" height={12} color="rgba(0,0,0,0.08)" style={{ marginTop: Spacing.xs }} />
           <ShimmerBlock width="25%" height={12} color="rgba(0,0,0,0.08)" style={{ marginTop: Spacing.xs }} />
         </View>
-        <ShimmerBlock width={70} height={16} color="rgba(0,0,0,0.08)" />
+        <View style={styles.transactionAmountCol}>
+          <ShimmerBlock width={70} height={16} color="rgba(0,0,0,0.08)" />
+          <ShimmerBlock width={56} height={12} color="rgba(0,0,0,0.08)" style={{ marginTop: Spacing.xs }} />
+        </View>
       </View>
     );
   }
@@ -204,15 +210,21 @@ function TransactionRow({ item, onPress }: TransactionRowProps) {
           {getTransactionStatusLabel(item.status)}
         </Text>
       </View>
-      {transactionAmount ? (
-        <Text style={styles.transactionAmount}>{transactionAmount}</Text>
-      ) : null}
+      <View style={styles.transactionAmountCol}>
+        {transactionAmount ? <Text style={styles.transactionAmount}>{transactionAmount}</Text> : null}
+        {showVatDetails ? (
+          <Text style={styles.transactionVat} numberOfLines={2}>
+            {formatTransactionVatListLine(item.total_vat, item.currency)}
+          </Text>
+        ) : null}
+      </View>
     </Pressable>
   );
 }
 
 export default function DashboardScreen() {
   const { user } = useAuth();
+  const { currency: settingsCurrency, showVatDetails } = useUserSettings();
   const queryClient = useQueryClient();
   const { transactionAdded } = useLocalSearchParams<{ transactionAdded?: string }>();
   const [selectedCurrency, setSelectedCurrency] = useState<DashboardCurrency>("PLN");
@@ -231,6 +243,11 @@ export default function DashboardScreen() {
   const [isSnackbarVisible, setIsSnackbarVisible] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
   const [receiptsEvaluating, setReceiptsEvaluating] = useState(false);
+
+  useEffect(() => {
+    setSelectedCurrency(settingsCurrency);
+  }, [settingsCurrency]);
+
   const cardDateRangeStrings = useMemo(
     () => resolveDashboardDateRange(selectedDateRange, pickedRange),
     [selectedDateRange, pickedRange]
@@ -246,6 +263,8 @@ export default function DashboardScreen() {
     summaryData?.totals ?? {},
     summaryData?.currency ?? summaryFilters.currency
   );
+  const summaryCurrency = summaryData?.currency ?? summaryFilters.currency;
+  const totalVatDisplay = `${(summaryData?.total_vat ?? 0).toFixed(2)} ${summaryCurrency}`;
 
   const transactions = data?.transactions ?? [];
   const isEmpty = !isLoading && !isError && transactions.length === 0;
@@ -351,9 +370,27 @@ export default function DashboardScreen() {
             ) : null}
           </View>
           {isSummaryLoading ? (
-            <ShimmerBlock width="60%" height={40} style={styles.amountShimmer} />
+            <View>
+              <ShimmerBlock
+                width="60%"
+                height={40}
+                style={[styles.amountShimmer, !showVatDetails && styles.amountShimmerSpacingBelow]}
+              />
+              {showVatDetails ? (
+                <ShimmerBlock width="50%" height={16} style={styles.vatShimmer} />
+              ) : null}
+            </View>
           ) : (
-            <Text style={styles.amount}>{spentDisplay}</Text>
+            <View>
+              <Text style={[styles.amount, !showVatDetails && styles.amountSpacingBelow]}>
+                {spentDisplay}
+              </Text>
+              {showVatDetails ? (
+                <Text style={styles.vatAmount}>
+                  {dashboardCopy.totalVat} {totalVatDisplay}
+                </Text>
+              ) : null}
+            </View>
           )}
           <View style={styles.filterChipsRow} accessibilityRole="radiogroup" accessibilityLabel={dashboardCopy.filterByCurrency}>
             {DASHBOARD_CURRENCIES.map((currency) => {
@@ -466,6 +503,7 @@ export default function DashboardScreen() {
             renderItem={({ item }) => (
               <TransactionRow
                 item={item}
+                showVatDetails={showVatDetails}
                 onPress={item.status === "ready" ? () => { void handleTransactionPress(item); } : undefined}
               />
             )}
@@ -563,9 +601,24 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: "700",
     color: Colors.textInverse,
+    marginBottom: Spacing.xs,
+  },
+  vatAmount: {
+    ...Typography.bodySmall,
+    color: Colors.textInverse,
+    opacity: 0.9,
     marginBottom: Spacing.sm,
   },
   amountShimmer: {
+    marginBottom: Spacing.xs,
+  },
+  amountShimmerSpacingBelow: {
+    marginBottom: Spacing.sm,
+  },
+  amountSpacingBelow: {
+    marginBottom: Spacing.sm,
+  },
+  vatShimmer: {
     marginBottom: Spacing.sm,
   },
   filterChipsRow: {
@@ -699,7 +752,7 @@ const styles = StyleSheet.create({
   transactionRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     paddingVertical: Spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: Colors.inputBorder,
@@ -724,10 +777,20 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
     fontWeight: "600",
   },
+  transactionAmountCol: {
+    alignItems: "flex-end",
+    maxWidth: "42%",
+  },
   transactionAmount: {
     ...Typography.body,
     color: Colors.textPrimary,
     fontWeight: "600",
+  },
+  transactionVat: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+    marginTop: Spacing.xs,
+    textAlign: "right",
   },
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,

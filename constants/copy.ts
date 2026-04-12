@@ -33,6 +33,7 @@ export const tabCopy = {
 export const dashboardCopy = {
   title: "Dashboard",
   spendings: "Spendings",
+  totalVat: "Total VAT",
   plannedToSpend: "Planned to spent",
   daysTillEndOfMonth: "days till end of month",
   transactions: "Transactions",
@@ -77,6 +78,8 @@ export const dashboardCopy = {
   singleDatePickHint: "Tap a day to select it.",
   filterByCurrency: "Filter by currency",
   filterByDateRange: "Filter by date range",
+  /** Prefix for VAT line on transaction list rows; combined with amount and currency, e.g. "VAT: 12.34 PLN". */
+  vatAmountPrefix: "VAT:",
 } as const;
 
 export const transactionDetailCopy = {
@@ -100,6 +103,18 @@ export const transactionDetailCopy = {
   errorTitle: "Something went wrong",
   errorSubtitle: "Please try again later.",
   goBack: "Go back",
+  closeReceiptLightboxAccessibilityLabel: "Close",
+  receiptLightboxImageAccessibilityLabel: "Receipt image",
+  /** First word for receipt thumbnail a11y; combine with 1-based index: `${prefix} ${n}`. */
+  receiptThumbnailLabelPrefix: "Receipt",
+  vatNotAvailable: "VAT not available",
+  /** Shown on the transaction detail card before amount + currency, e.g. "Total VAT 12.34 PLN". */
+  totalVatLabel: "Total VAT",
+  vatDetailsSheetTitle: "VAT details",
+  vatDetailsIconAccessibilityLabel: "Show VAT breakdown",
+  vatDetailsColumnType: "Type",
+  vatDetailsColumnRate: "Rate",
+  vatDetailsColumnAmount: "Amount",
 } as const;
 
 export const editTransactionCopy = {
@@ -159,6 +174,32 @@ export const editPositionCopy = {
   saveButton: "Save",
   saveError: "Could not save position. Try again.",
   closeSheetAccessibilityLabel: "Close",
+} as const;
+
+export const profileCopy = {
+  screenTitle: "Profile",
+  /** Section heading above the grouped row (similar to reference “Preferences”). */
+  settingsSectionTitle: "Settings",
+  /** Row label; opens the stack settings screen. */
+  settingsRowLabel: "Settings",
+  logOut: "Log out",
+} as const;
+
+export const userSettingsCopy = {
+  fetchFailedUsingDefaults:
+    "Could not load your settings. Default preferences are used until the next sign-in.",
+} as const;
+
+export const settingsScreenCopy = {
+  title: "Settings",
+  defaultCurrencyLabel: "Currency",
+  /** Shown under the currency section title, above the currency chips. */
+  defaultCurrencyHint:
+    "Default for spendings and filters. Override anytime with the dashboard currency chips.",
+  showVatDetailsLabel: "Show VAT details",
+  showVatDetailsHint:
+    "When on, VAT totals and breakdown appear on the dashboard, lists, and transaction details.",
+  patchError: "Could not update settings. Try again.",
 } as const;
 
 export const placeholderCopy = {

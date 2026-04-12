@@ -1,17 +1,19 @@
 import { Stack } from "expo-router";
-import { Colors } from "@/constants/theme";
 import { AuthProvider } from "@/lib/providers/AuthProvider";
 import { QueryProvider } from "@/lib/providers/QueryProvider";
+import { UserSettingsProvider } from "@/lib/providers/UserSettingsProvider";
 
 export default function RootLayout() {
   return (
     <QueryProvider>
       <AuthProvider>
-        <Stack
-        screenOptions={{
-          headerShown: false,
-        }}
-      />
+        <UserSettingsProvider>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+            }}
+          />
+        </UserSettingsProvider>
       </AuthProvider>
     </QueryProvider>
   );

@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { Colors, Typography, Spacing, BorderRadius } from "@/constants/theme";
 import { addTransactionManualCopy, transactionDetailCopy } from "@/constants/copy";
 import { formatCategoryLabel } from "@/constants/categories";
 import { useAuth } from "@/lib/providers/AuthProvider";
+import { useUserSettings } from "@/lib/providers/UserSettingsProvider";
 import { useCreateTransactionManually } from "@/hooks/useCreateTransactionManually";
 import { Snackbar } from "@/components/ui/Snackbar";
 import { DateRangePickBottomSheet } from "@/components/dashboard/DateRangePickBottomSheet";
@@ -44,12 +45,20 @@ function formatDisplayDate(date: Date): string {
 
 export default function AddTransactionScreen() {
   const { user } = useAuth();
+  const { currency: settingsCurrency } = useUserSettings();
   const createMutation = useCreateTransactionManually();
 
   const [name, setName] = useState("");
   const [storeName, setStoreName] = useState("");
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState<Currency>("PLN");
+  const currencyOverriddenByUserRef = useRef(false);
+
+  useEffect(() => {
+    if (!currencyOverriddenByUserRef.current) {
+      setCurrency(settingsCurrency);
+    }
+  }, [settingsCurrency]);
   const [date, setDate] = useState(() => new Date());
   const [showDateCalendarSheet, setShowDateCalendarSheet] = useState(false);
   const [positions, setPositions] = useState<PositionDraft[]>([]);
@@ -212,7 +221,10 @@ export default function AddTransactionScreen() {
                   <Pressable
                     key={c}
                     style={[styles.chip, currency === c && styles.chipActive]}
-                    onPress={() => setCurrency(c)}
+                    onPress={() => {
+                      currencyOverriddenByUserRef.current = true;
+                      setCurrency(c);
+                    }}
                     accessibilityRole="button"
                     accessibilityLabel={`Currency ${c}`}
                     accessibilityState={{ selected: currency === c }}
