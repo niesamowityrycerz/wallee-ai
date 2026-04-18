@@ -25,6 +25,7 @@ export const loginCopy = {
 
 export const tabCopy = {
   dashboard: "Dashboard",
+  analytics: "Analytics",
   askAi: "Ask Ai",
   profile: "Profile",
   plan: "Plan",
@@ -115,6 +116,32 @@ export const transactionDetailCopy = {
   vatDetailsColumnType: "Type",
   vatDetailsColumnRate: "Rate",
   vatDetailsColumnAmount: "Amount",
+  /** Appended to tag name for screen readers when the tag link was applied automatically. */
+  tagLlmAccessibilitySuffix: "automatically tagged",
+  /** Appended to tag name for screen readers when the user applied the tag. */
+  tagUserAccessibilitySuffix: "you tagged this",
+  /** Section heading above transaction tags on the detail card. */
+  tagsSectionTitle: "Tags",
+  /** Shown when a ready transaction has no tags yet. */
+  tagsEmptyHint: "No tags on this transaction yet.",
+  /** Opens the same flow as the edit-tags control. */
+  tagsAddButton: "Add tags",
+  tagsEditAccessibilityLabel: "Edit tags",
+  tagsSheetTitle: "Tags",
+  tagsSheetAppliedSection: "Applied tags",
+  tagsSheetAvailableSection: "Available tags",
+  tagsSheetNoApplied: "No tags applied",
+  tagsSheetSaveButton: "Save tags",
+  tagsSheetLoadError: "Could not load tags. Try again.",
+  tagsSheetAllApplied: "All your tags are on this transaction.",
+  tagsSaveSuccess: "Tags updated.",
+  tagsSaveError: "Could not update tags. Try again.",
+  tagsRemoveAccessibilityLabel: "Remove tag from transaction",
+  tagsAddToTransactionAccessibilityLabel: "Add tag to transaction",
+  /** Opens create-tag form inside the transaction tags sheet. */
+  tagsSheetAddTagButton: "+ Add",
+  tagsSheetAddTagAccessibilityLabel: "Add new tag",
+  tagsSheetBackFromCreateAccessibilityLabel: "Back to tag list",
 } as const;
 
 export const editTransactionCopy = {
@@ -200,6 +227,38 @@ export const settingsScreenCopy = {
   showVatDetailsHint:
     "When on, VAT totals and breakdown appear on the dashboard, lists, and transaction details.",
   patchError: "Could not update settings. Try again.",
+} as const;
+
+export const analyticsCopy = {
+  tagsHeading: "Tags",
+  tagsLoadError: "Could not load tags. Try again later.",
+  tagsEmpty: "No tags yet.",
+  addTagButtonAccessibilityLabel: "Add tag",
+  createTagSheetTitle: "New tag",
+  createTagNameLabel: "Name",
+  createTagNamePlaceholder: "e.g. Groceries",
+  createTagSubmit: "Create tag",
+  createTagSuccess: "Tag added.",
+  createTagError: "Could not create tag. Try again.",
+  editTagSheetTitle: "Edit tag",
+  editTagSubmit: "Save changes",
+  editTagSuccess: "Tag updated.",
+  editTagError: "Could not update tag. Try again.",
+  editTagIconAccessibilityLabel: "Edit tag",
+  deleteTagIconAccessibilityLabel: "Delete tag",
+  /** Hint for tag chips on the analytics screen. */
+  tagChipAccessibilityHint: "Opens tag details.",
+  tagDetailCreatedLabel: "Created",
+  tagDetailTransactionSingular: "transaction",
+  tagDetailTransactionPlural: "transactions",
+  tagDetailLoadError: "Could not load this tag. Try again.",
+  deleteTagConfirmTitle: "Delete tag?",
+  deleteTagConfirmMessage:
+    "This removes the tag from your account. It will be removed from any transactions it was linked to.",
+  deleteTagConfirm: "Delete",
+  deleteTagCancel: "Cancel",
+  deleteTagSuccess: "Tag removed.",
+  deleteTagError: "Could not delete tag. Try again.",
 } as const;
 
 export const placeholderCopy = {

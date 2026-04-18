@@ -25,6 +25,7 @@ export default function ProtectedLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerBackTitle: "" }} />
+      <Stack.Screen name="tag/[id]" options={{ headerBackTitle: "" }} />
     </Stack>
   );
 }

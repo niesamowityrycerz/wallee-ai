@@ -13,6 +13,38 @@ export interface TransactionVatComponent {
   vat_amount: number;
 }
 
+/** Tag on a transaction (`GET .../transactions/:id` only; not on list). */
+export type TransactionTagSource = "user" | "llm";
+export type TransactionTagCreatedBy = "account_member" | "llm";
+
+export interface TransactionTag {
+  id: number;
+  name: string;
+  created_by: TransactionTagCreatedBy;
+  created_at: string;
+  updated_at: string;
+  /** Whether this link was applied by the user or automated tagging. */
+  source: TransactionTagSource;
+}
+
+/** Account-level tag from `GET .../users/:user_id/tags`. */
+export interface AccountTag {
+  id: number;
+  name: string;
+  created_by: TransactionTagCreatedBy;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TagsListResponse {
+  tags: AccountTag[];
+}
+
+/** PATCH .../transactions/:id/tags — response body. */
+export interface UpdateTransactionTagsResponse {
+  tags: TransactionTag[];
+}
+
 export interface Transaction {
   id: TransactionId;
   user_id: number;
@@ -30,9 +62,19 @@ export interface Transaction {
   /** Only on single-transaction response; omitted or empty on list. */
   vat_components?: TransactionVatComponent[];
   products?: TransactionProduct[];
+  /** Present on single-transaction response only; sorted by name. */
+  tags?: TransactionTag[];
   created_at?: string;
   updated_at?: string;
   status: TransactionStatus;
+}
+
+/** GET .../users/:user_id/tags/:id/transactions */
+export interface TagTransactionsResponse {
+  id: number;
+  name: string;
+  created_at: string;
+  transactions: Transaction[];
 }
 
 export interface TransactionsListResponse {

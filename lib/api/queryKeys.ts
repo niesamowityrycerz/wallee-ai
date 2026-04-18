@@ -8,6 +8,12 @@ export const queryKeys = {
   userSettings: {
     detail: (userId: number) => ["userSettings", "detail", userId] as const,
   },
+  tags: {
+    all: ["tags"] as const,
+    list: (userId: number) => [...queryKeys.tags.all, "list", userId] as const,
+    tagTransactions: (userId: number, tagId: number) =>
+      [...queryKeys.tags.all, "tagTransactions", userId, tagId] as const,
+  },
   transactions: {
     all: ["transactions"] as const,
     list: (userId: number, filters: TransactionsListFilters) =>

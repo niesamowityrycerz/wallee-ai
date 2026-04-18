@@ -7,6 +7,8 @@ import { tabCopy } from "@/constants/copy";
 type TabIconName =
   | "grid-outline"
   | "grid"
+  | "bar-chart-outline"
+  | "bar-chart"
   | "chatbubble-ellipses-outline"
   | "chatbubble-ellipses"
   | "person-outline"
@@ -22,6 +24,11 @@ const tabConfig: Record<
     title: tabCopy.dashboard,
     icon: "grid-outline",
     iconFocused: "grid",
+  },
+  analytics: {
+    title: tabCopy.analytics,
+    icon: "bar-chart-outline",
+    iconFocused: "bar-chart",
   },
   "ask-ai": {
     title: tabCopy.askAi,
@@ -76,6 +83,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="dashboard" options={{ title: tabCopy.dashboard }} />
+      <Tabs.Screen name="analytics" options={{ title: tabCopy.analytics }} />
       <Tabs.Screen name="ask-ai" options={{ title: tabCopy.askAi }} />
       <Tabs.Screen name="profile" options={{ title: tabCopy.profile }} />
       <Tabs.Screen name="plan" options={{ title: tabCopy.plan }} />

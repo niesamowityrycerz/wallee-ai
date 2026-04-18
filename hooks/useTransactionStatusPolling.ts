@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { queryKeys } from "@/lib/api/queryKeys";
 import type {
+  TagTransactionsResponse,
   Transaction,
   TransactionId,
   TransactionStatusesResponse,
@@ -12,6 +13,8 @@ import type {
 interface UseTransactionStatusPollingParams {
   userId: number | undefined;
   transactions: Transaction[];
+  /** When set, status merges also update this tag’s transaction detail query. */
+  syncTagTransactionDetailForTagId?: number;
 }
 
 function fetchTransactionStatuses(
@@ -27,6 +30,7 @@ function fetchTransactionStatuses(
 export function useTransactionStatusPolling({
   userId,
   transactions,
+  syncTagTransactionDetailForTagId,
 }: UseTransactionStatusPollingParams) {
   const queryClient = useQueryClient();
 
@@ -109,5 +113,36 @@ export function useTransactionStatusPolling({
         queryKey: queryKeys.transactions.summaryPrefix(userId),
       });
     }
-  }, [queryClient, statusQuery.data, userId]);
+
+    if (typeof syncTagTransactionDetailForTagId === "number") {
+      queryClient.setQueryData<TagTransactionsResponse | undefined>(
+        queryKeys.tags.tagTransactions(userId, syncTagTransactionDetailForTagId),
+        (current) => {
+          if (!current) {
+            return current;
+          }
+
+          let hasTagDetailChanges = false;
+          const nextTransactions = current.transactions.map((transaction) => {
+            const nextTransaction = transactionsById.get(String(transaction.id));
+            if (!nextTransaction) {
+              return transaction;
+            }
+            const mergedTransaction = { ...transaction, ...nextTransaction };
+            if (JSON.stringify(mergedTransaction) === JSON.stringify(transaction)) {
+              return transaction;
+            }
+            hasTagDetailChanges = true;
+            return mergedTransaction;
+          });
+
+          if (!hasTagDetailChanges) {
+            return current;
+          }
+
+          return { ...current, transactions: nextTransactions };
+        }
+      );
+    }
+  }, [queryClient, statusQuery.data, syncTagTransactionDetailForTagId, userId]);
 }

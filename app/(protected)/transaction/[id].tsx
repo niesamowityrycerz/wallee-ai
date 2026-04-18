@@ -1,5 +1,6 @@
 import { EditPositionBottomSheet } from "@/components/dashboard/EditPositionBottomSheet";
 import { EditTransactionBottomSheet } from "@/components/dashboard/EditTransactionBottomSheet";
+import { EditTransactionTagsBottomSheet } from "@/components/dashboard/EditTransactionTagsBottomSheet";
 import { VatDetailsBottomSheet } from "@/components/dashboard/VatDetailsBottomSheet";
 import { Snackbar } from "@/components/ui/Snackbar";
 import { ZoomableImageLightbox } from "@/components/ui/ZoomableImageLightbox";
@@ -8,7 +9,7 @@ import { BorderRadius, Colors, Spacing, Typography } from "@/constants/theme";
 import { useDeleteTransaction } from "@/hooks/useDeleteTransaction";
 import { useDeleteTransactionPosition } from "@/hooks/useDeleteTransactionPosition";
 import { useTransaction } from "@/hooks/useTransaction";
-import type { TransactionProduct } from "@/lib/api/types";
+import type { TransactionProduct, TransactionTag } from "@/lib/api/types";
 import { useAuth } from "@/lib/providers/AuthProvider";
 import { useUserSettings } from "@/lib/providers/UserSettingsProvider";
 import { formatTransactionVatDetailLine } from "@/lib/transactions/transactionVatDisplay";
@@ -70,6 +71,48 @@ function CategoryChip({ category }: { category: string }) {
    <Text style={styles.chipLabel} numberOfLines={1}>
     {formatCategory(category)}
    </Text>
+  </View>
+ );
+}
+
+function TransactionTagChip({ tag }: { tag: TransactionTag }) {
+ const accessibilityLabel =
+  tag.source === "llm"
+   ? `${tag.name}, ${transactionDetailCopy.tagLlmAccessibilitySuffix}`
+   : `${tag.name}, ${transactionDetailCopy.tagUserAccessibilitySuffix}`;
+
+ const showSourceBadge = tag.source === "llm" || tag.source === "user";
+
+ return (
+  <View
+   style={styles.transactionTagChipWrap}
+   accessibilityRole="text"
+   accessibilityLabel={accessibilityLabel}
+  >
+   <View
+    style={[styles.transactionTagChip, showSourceBadge && styles.transactionTagChipWithSourceBadge]}
+   >
+    <Text style={styles.transactionTagChipLabel} numberOfLines={1}>
+     {tag.name}
+    </Text>
+   </View>
+   {tag.source === "llm" ? (
+    <View
+     style={styles.transactionTagSourceBadge}
+     pointerEvents="none"
+     importantForAccessibility="no-hide-descendants"
+    >
+     <MaterialCommunityIcons name="robot-outline" size={11} color={Colors.textInverse} />
+    </View>
+   ) : tag.source === "user" ? (
+    <View
+     style={styles.transactionTagSourceBadge}
+     pointerEvents="none"
+     importantForAccessibility="no-hide-descendants"
+    >
+     <MaterialCommunityIcons name="account-outline" size={11} color={Colors.textInverse} />
+    </View>
+   ) : null}
   </View>
  );
 }
@@ -164,6 +207,9 @@ export default function TransactionDetailScreen() {
  const [deleteErrorVisible, setDeleteErrorVisible] = useState(false);
  const [deletePositionErrorVisible, setDeletePositionErrorVisible] = useState(false);
  const [vatDetailsVisible, setVatDetailsVisible] = useState(false);
+ const [tagsSheetVisible, setTagsSheetVisible] = useState(false);
+ const [tagsSaveSuccessVisible, setTagsSaveSuccessVisible] = useState(false);
+ const [tagsSaveErrorVisible, setTagsSaveErrorVisible] = useState(false);
 
  function requestDeleteTransaction(): void {
   Alert.alert(
@@ -246,6 +292,9 @@ export default function TransactionDetailScreen() {
   data.total_vat !== 0 &&
   (data.vat_components?.length ?? 0) > 0;
 
+ const hasTransactionTags = (data.tags?.length ?? 0) > 0;
+ const showTagsSection = data.status === "ready" || hasTransactionTags;
+
  return (
   <>
    <Stack.Screen options={headerOptions(data.name ?? "Transaction")} />
@@ -296,6 +345,49 @@ export default function TransactionDetailScreen() {
          >
           <MaterialCommunityIcons name="information-outline" size={22} color={Colors.textInverse} />
          </Pressable>
+        ) : null}
+       </View>
+      ) : null}
+      {showTagsSection ? (
+       <View
+        style={[styles.tagsSection, showVatDetailsSetting ? styles.tagsSectionAfterVat : null]}
+       >
+        {hasTransactionTags ? (
+         <>
+          <View style={styles.tagsSectionHeader}>
+           <Text style={styles.tagsSectionTitle}>{transactionDetailCopy.tagsSectionTitle}</Text>
+           {data.status === "ready" ? (
+            <Pressable
+             onPress={() => setTagsSheetVisible(true)}
+             hitSlop={12}
+             style={styles.tagsEditButton}
+             disabled={isMutationPending}
+             accessibilityRole="button"
+             accessibilityLabel={transactionDetailCopy.tagsEditAccessibilityLabel}
+            >
+             <MaterialCommunityIcons name="pencil-outline" size={22} color={Colors.textInverse} />
+            </Pressable>
+           ) : null}
+          </View>
+          <View style={styles.transactionTagRow}>
+           {data.tags?.map((tag) => (
+            <TransactionTagChip key={tag.id} tag={tag} />
+           ))}
+          </View>
+         </>
+        ) : data.status === "ready" ? (
+         <View style={styles.tagsEmptyBlock}>
+          <Text style={styles.tagsEmptyHint}>{transactionDetailCopy.tagsEmptyHint}</Text>
+          <Pressable
+           onPress={() => setTagsSheetVisible(true)}
+           style={({ pressed }) => [styles.tagsAddButton, pressed && styles.tagsAddButtonPressed]}
+           disabled={isMutationPending}
+           accessibilityRole="button"
+           accessibilityLabel={transactionDetailCopy.tagsAddButton}
+          >
+           <Text style={styles.tagsAddButtonLabel}>{transactionDetailCopy.tagsAddButton}</Text>
+          </Pressable>
+         </View>
         ) : null}
        </View>
       ) : null}
@@ -384,6 +476,15 @@ export default function TransactionDetailScreen() {
        transactionId={data.id}
        product={editingProduct}
       />
+      <EditTransactionTagsBottomSheet
+       visible={tagsSheetVisible}
+       onClose={() => setTagsSheetVisible(false)}
+       userId={user.id}
+       transactionId={data.id}
+       initialTags={data.tags ?? []}
+       onSaveSuccess={() => setTagsSaveSuccessVisible(true)}
+       onSaveError={() => setTagsSaveErrorVisible(true)}
+      />
      </>
     ) : null}
 
@@ -403,6 +504,17 @@ export default function TransactionDetailScreen() {
      message={transactionDetailCopy.deletePositionError}
      visible={deletePositionErrorVisible}
      onDismiss={() => setDeletePositionErrorVisible(false)}
+     variant="error"
+    />
+    <Snackbar
+     message={transactionDetailCopy.tagsSaveSuccess}
+     visible={tagsSaveSuccessVisible}
+     onDismiss={() => setTagsSaveSuccessVisible(false)}
+    />
+    <Snackbar
+     message={transactionDetailCopy.tagsSaveError}
+     visible={tagsSaveErrorVisible}
+     onDismiss={() => setTagsSaveErrorVisible(false)}
      variant="error"
     />
    </SafeAreaView>
@@ -480,11 +592,104 @@ const styles = StyleSheet.create({
   color: Colors.textInverse,
   marginBottom: Spacing.xs,
  },
+ tagsSection: {
+  marginTop: Spacing.sm,
+  marginBottom: Spacing.xs,
+ },
+ tagsSectionAfterVat: {
+  marginTop: 0,
+ },
+ tagsSectionHeader: {
+  flexDirection: "row",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: Spacing.sm,
+  marginBottom: Spacing.xs,
+ },
+ tagsSectionTitle: {
+  ...Typography.heading3,
+  color: Colors.textInverse,
+ },
+ tagsEditButton: {
+  padding: Spacing.xs,
+  minWidth: 36,
+  minHeight: 36,
+  alignItems: "center",
+  justifyContent: "center",
+ },
+ tagsEmptyBlock: {
+  flexDirection: "row",
+  alignItems: "center",
+  flexWrap: "wrap",
+  justifyContent: "space-between",
+  gap: Spacing.sm,
+ },
+ tagsEmptyHint: {
+  ...Typography.bodySmall,
+  color: Colors.textInverse,
+  opacity: 0.85,
+  flex: 1,
+  flexShrink: 1,
+  minWidth: 0,
+ },
+ tagsAddButton: {
+  backgroundColor: Colors.primary,
+  paddingVertical: Spacing.sm,
+  paddingHorizontal: Spacing.md,
+  borderRadius: BorderRadius.button,
+ },
+ tagsAddButtonPressed: {
+  opacity: 0.85,
+ },
+ tagsAddButtonLabel: {
+  ...Typography.buttonLabel,
+  color: Colors.textPrimary,
+ },
+ transactionTagRow: {
+  flexDirection: "row",
+  flexWrap: "wrap",
+  gap: Spacing.sm,
+ },
+ transactionTagChipWrap: {
+  position: "relative",
+  alignSelf: "flex-start",
+  maxWidth: "100%",
+ },
+ transactionTagChip: {
+  backgroundColor: Colors.primary,
+  borderRadius: 999,
+  borderWidth: StyleSheet.hairlineWidth,
+  borderColor: Colors.secondary,
+  paddingVertical: Spacing.xs,
+  paddingHorizontal: Spacing.sm,
+  maxWidth: "100%",
+ },
+ transactionTagChipWithSourceBadge: {
+  paddingRight: Spacing.lg,
+ },
+ transactionTagChipLabel: {
+  ...Typography.bodySmall,
+  color: Colors.textPrimary,
+  fontWeight: "600",
+ },
+ transactionTagSourceBadge: {
+  position: "absolute",
+  top: -5,
+  right: -4,
+  width: 18,
+  height: 18,
+  borderRadius: 9,
+  backgroundColor: Colors.secondary,
+  alignItems: "center",
+  justifyContent: "center",
+  borderWidth: 2,
+  borderColor: Colors.primary,
+ },
  cardVatRow: {
   flexDirection: "row",
   alignItems: "center",
   gap: Spacing.sm,
-  marginBottom: Spacing.sm,
+  marginBottom: Spacing.xs,
  },
  cardVat: {
   ...Typography.bodySmall,
