@@ -34,6 +34,8 @@ export interface AccountTag {
   created_by: TransactionTagCreatedBy;
   created_at: string;
   updated_at: string;
+  /** Present when `include_tagged_transactions_count` is truthy on the list request. */
+  tagged_transactions_count?: number;
 }
 
 export interface TagsListResponse {

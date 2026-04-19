@@ -8,5 +8,5 @@ const extra = Constants.expoConfig?.extra as { apiUrl?: string } | undefined;
  * For a physical device use your computer's LAN IP, e.g. EXPO_PUBLIC_API_URL=http://192.168.1.x:3000
  */
 export function getAuthBaseUrl(): string {
-  return extra?.apiUrl ?? process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000";
+  return extra?.apiUrl ?? process.env.EXPO_PUBLIC_API_URL ?? "http://172.20.10.6:3000";
 }

@@ -58,7 +58,7 @@
       "reactCompiler": true
     },
     "extra": {
-      "apiUrl": "http://192.168.1.37:3000",
+      "apiUrl": "http://172.20.10.6:3000",
       "router": {},
       "eas": {
         "projectId": "c32e2c3b-e0ef-4bec-a25b-9a3516f9d0a1"

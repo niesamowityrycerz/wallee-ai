@@ -10,7 +10,8 @@ export const queryKeys = {
   },
   tags: {
     all: ["tags"] as const,
-    list: (userId: number) => [...queryKeys.tags.all, "list", userId] as const,
+    /** Tags list fetched with `include_tagged_transactions_count` (see `useTags` / `fetchTags`). */
+    list: (userId: number) => [...queryKeys.tags.all, "list", userId, "withTaggedCounts"] as const,
     tagTransactions: (userId: number, tagId: number) =>
       [...queryKeys.tags.all, "tagTransactions", userId, tagId] as const,
   },

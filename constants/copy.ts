@@ -252,6 +252,9 @@ export const analyticsCopy = {
   tagDetailTransactionSingular: "transaction",
   tagDetailTransactionPlural: "transactions",
   tagDetailLoadError: "Could not load this tag. Try again.",
+  /** Tag detail empty list — primary action to switch to the dashboard and tag transactions. */
+  tagDetailEmptyGoToDashboard: "Go ahead and tag a transaction",
+  tagDetailEmptyGoToDashboardAccessibilityLabel: "Go ahead and tag a transaction",
   deleteTagConfirmTitle: "Delete tag?",
   deleteTagConfirmMessage:
     "This removes the tag from your account. It will be removed from any transactions it was linked to.",

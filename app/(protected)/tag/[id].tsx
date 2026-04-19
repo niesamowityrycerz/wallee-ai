@@ -2,7 +2,7 @@ import { EditTagBottomSheet } from "@/components/dashboard/EditTagBottomSheet";
 import { DashboardTransactionRow } from "@/components/dashboard/DashboardTransactionRow";
 import { Snackbar } from "@/components/ui/Snackbar";
 import { analyticsCopy, dashboardCopy, transactionDetailCopy } from "@/constants/copy";
-import { Colors, Spacing, Typography } from "@/constants/theme";
+import { BorderRadius, Colors, Spacing, Typography } from "@/constants/theme";
 import { useDeleteTag } from "@/hooks/useDeleteTag";
 import { useTagTransactions } from "@/hooks/useTagTransactions";
 import { useTags } from "@/hooks/useTags";
@@ -175,6 +175,10 @@ export default function TagDetailScreen() {
     ]);
   }, [deleteTag, queryClient, showSnackbar, tagId, userId]);
 
+  const goToDashboard = useCallback(() => {
+    router.replace("/(protected)/(tabs)/dashboard");
+  }, []);
+
   const handleTransactionPress = useCallback(
     async (item: (typeof transactions)[number]) => {
       if (isNavigating || typeof userId !== "number") return;
@@ -293,7 +297,14 @@ export default function TagDetailScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
-            <Text style={styles.emptySubtitle}>{dashboardCopy.emptyTransactionsSubtitle}</Text>
+            <Pressable
+              style={styles.emptyCtaButton}
+              onPress={goToDashboard}
+              accessibilityRole="button"
+              accessibilityLabel={analyticsCopy.tagDetailEmptyGoToDashboardAccessibilityLabel}
+            >
+              <Text style={styles.emptyCtaButtonLabel}>{analyticsCopy.tagDetailEmptyGoToDashboard}</Text>
+            </Pressable>
           </View>
         }
         contentContainerStyle={styles.listContent}
@@ -365,10 +376,18 @@ const styles = StyleSheet.create({
   emptyWrap: {
     paddingVertical: Spacing.xl,
     paddingHorizontal: Spacing.md,
+    alignItems: "center",
   },
-  emptySubtitle: {
-    ...Typography.body,
-    color: Colors.textSecondary,
+  emptyCtaButton: {
+    alignSelf: "center",
+    backgroundColor: Colors.secondary,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.button,
+  },
+  emptyCtaButtonLabel: {
+    ...Typography.buttonLabel,
+    color: Colors.textInverse,
     textAlign: "center",
   },
   centered: {

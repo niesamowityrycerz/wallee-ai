@@ -157,6 +157,7 @@ export async function signIn(params: SignInParams): Promise<SignInResult> {
     });
   } catch (networkError) {
     if (__DEV__) {
+      console.log("url: ", url);
       console.warn("[Auth] SignIn network error:", networkError);
     }
     throw new Error(

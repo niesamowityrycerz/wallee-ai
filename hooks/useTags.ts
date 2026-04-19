@@ -4,7 +4,9 @@ import { queryKeys } from "@/lib/api/queryKeys";
 import type { TagsListResponse } from "@/lib/api/types";
 
 export function fetchTags(userId: number): Promise<TagsListResponse> {
-  return apiClient.get<TagsListResponse>(`/api/v1/users/${userId}/tags`);
+  return apiClient.get<TagsListResponse>(`/api/v1/users/${userId}/tags`, {
+    include_tagged_transactions_count: true,
+  });
 }
 
 export function useTags(userId: number | undefined) {

@@ -30,6 +30,8 @@ function AnalyticsTagRow({ tag, onPress }: TagRowProps) {
   const nameA11y = isLlm
     ? `${tag.name}, ${transactionDetailCopy.tagLlmAccessibilitySuffix}`
     : `${tag.name}, ${transactionDetailCopy.tagUserAccessibilitySuffix}`;
+  const taggedCount = tag.tagged_transactions_count ?? 0;
+  const countLabel = String(taggedCount);
 
   return (
     <Pressable
@@ -43,6 +45,15 @@ function AnalyticsTagRow({ tag, onPress }: TagRowProps) {
         <Text style={styles.analyticsChipLabel} numberOfLines={1}>
           {tag.name}
         </Text>
+        <View
+          style={styles.tagCountCircle}
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Text style={styles.tagCountCircleText} numberOfLines={1}>
+            {countLabel}
+          </Text>
+        </View>
         <View
           style={styles.analyticsChipChevronWrap}
           pointerEvents="none"
@@ -102,7 +113,11 @@ export default function AnalyticsScreen() {
       if (typeof userId !== "number") return;
       queryClient.setQueryData(queryKeys.tags.list(userId), (old: TagsListResponse | undefined) => {
         const rest = (old?.tags ?? []).filter((t) => t.id !== tag.id);
-        return { tags: [tag, ...rest] };
+        const withCount: AccountTag = {
+          ...tag,
+          tagged_transactions_count: tag.tagged_transactions_count ?? 0,
+        };
+        return { tags: [withCount, ...rest] };
       });
       showSnackbar(analyticsCopy.createTagSuccess);
     },
@@ -223,10 +238,27 @@ const styles = StyleSheet.create({
   analyticsChipPressed: {
     opacity: 0.88,
   },
+  tagCountCircle: {
+    flexShrink: 0,
+    minWidth: 22,
+    minHeight: 22,
+    paddingHorizontal: 6,
+    borderRadius: 999,
+    backgroundColor: Colors.primary,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.secondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tagCountCircleText: {
+    ...Typography.bodySmall,
+    color: Colors.textPrimary,
+    fontWeight: "700",
+  },
   analyticsChipPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 2,
+    gap: Spacing.xs,
     backgroundColor: Colors.primary,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
