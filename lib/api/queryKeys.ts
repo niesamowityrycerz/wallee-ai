@@ -29,6 +29,27 @@ export const queryKeys = {
       [...queryKeys.transactions.all, "summary", userId, filters] as const,
     /** Prefix for all summary queries for a user (any currency/date filters). */
     summaryPrefix: (userId: number) => [...queryKeys.transactions.all, "summary", userId] as const,
+    dailySpending: (userId: number, filters: TransactionsListFilters) =>
+      [...queryKeys.transactions.all, "dailySpending", userId, filters] as const,
+    /** Prefix for all daily-spending analytics queries for a user (invalidate when transactions change). */
+    dailySpendingPrefix: (userId: number) =>
+      [...queryKeys.transactions.all, "dailySpending", userId] as const,
+    grossSpending: (userId: number, filters: TransactionsListFilters) =>
+      [...queryKeys.transactions.all, "grossSpending", userId, filters] as const,
+    grossSpendingPrefix: (userId: number) =>
+      [...queryKeys.transactions.all, "grossSpending", userId] as const,
+    spendingByTag: (userId: number, filters: TransactionsListFilters) =>
+      [...queryKeys.transactions.all, "spendingByTag", userId, filters] as const,
+    spendingByTagPrefix: (userId: number) =>
+      [...queryKeys.transactions.all, "spendingByTag", userId] as const,
+    categoryPieConfigs: (userId: number) =>
+      [...queryKeys.transactions.all, "categoryPieConfigs", userId] as const,
+    topCategories: (userId: number) =>
+      [...queryKeys.transactions.all, "topCategories", userId] as const,
+    spendingByCategory: (userId: number, filters: TransactionsListFilters, categoryPieConfigId: number) =>
+      [...queryKeys.transactions.all, "spendingByCategory", userId, filters, categoryPieConfigId] as const,
+    spendingByCategoryPrefix: (userId: number) =>
+      [...queryKeys.transactions.all, "spendingByCategory", userId] as const,
     pending: (userId: number) =>
       [...queryKeys.transactions.all, "pending", userId] as const,
   },

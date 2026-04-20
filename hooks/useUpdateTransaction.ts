@@ -33,6 +33,9 @@ export function useUpdateTransaction() {
       );
       queryClient.invalidateQueries({ queryKey: queryKeys.transactions.listPrefix(variables.userId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.transactions.summaryPrefix(variables.userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.dailySpendingPrefix(variables.userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.grossSpendingPrefix(variables.userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.spendingByTagPrefix(variables.userId) });
     },
   });
 }

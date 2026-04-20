@@ -34,6 +34,7 @@ export function useCreateTransactionTag() {
       );
       queryClient.invalidateQueries({ queryKey: queryKeys.tags.list(variables.userId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.transactions.listPrefix(variables.userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.spendingByTagPrefix(variables.userId) });
     },
   });
 }

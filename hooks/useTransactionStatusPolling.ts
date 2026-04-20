@@ -112,6 +112,15 @@ export function useTransactionStatusPolling({
       void queryClient.invalidateQueries({
         queryKey: queryKeys.transactions.summaryPrefix(userId),
       });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.transactions.dailySpendingPrefix(userId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.transactions.grossSpendingPrefix(userId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.transactions.spendingByTagPrefix(userId),
+      });
     }
 
     if (typeof syncTagTransactionDetailForTagId === "number") {

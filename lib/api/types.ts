@@ -90,6 +90,91 @@ export interface TransactionsListFilters {
   end_date: string;
 }
 
+/** `GET .../users/:user_id/analytics/spending` — one row per day; see backend-endpoints/get_transactions_daily_spending.md. */
+export interface DailySpendingPoint {
+  date: string;
+  total: number;
+}
+
+export interface DailySpendingResponse {
+  currency: string;
+  start_date: string;
+  end_date: string;
+  points: DailySpendingPoint[];
+}
+
+/** `GET .../users/:user_id/analytics/gross_spending` — one row per day; see backend-endpoints/get_analytics_gross_spending.md. */
+export interface GrossSpendingPoint {
+  date: string;
+  net_total: number;
+  vat_total: number;
+  gross_total: number;
+}
+
+export interface GrossSpendingResponse {
+  currency: string;
+  start_date: string;
+  end_date: string;
+  points: GrossSpendingPoint[];
+}
+
+/** `GET .../users/:user_id/analytics/spending_by_tag`; see backend-endpoints/get_analytics_spending_by_tag.md. */
+export interface SpendingByTagSegment {
+  tag_id: number;
+  tag_name: string;
+  total: number;
+  transaction_count: number;
+}
+
+export interface SpendingByTagResponse {
+  currency: string;
+  start_date: string;
+  end_date: string;
+  segments: SpendingByTagSegment[];
+  untagged_total: number;
+  untagged_transaction_count: number;
+}
+
+/** `GET .../users/:id/analytics/category_pie_configs` */
+export interface CategoryPieConfig {
+  id: number;
+  name: string;
+  categories: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CategoryPieConfigsResponse {
+  category_pie_configs: CategoryPieConfig[];
+}
+
+/** `GET .../users/:id/analytics/top_categories` */
+export interface TopCategoryRow {
+  category: string;
+  position_count: number;
+}
+
+export interface TopCategoriesResponse {
+  as_of: string;
+  period_days: number;
+  categories: TopCategoryRow[];
+}
+
+/** `GET .../users/:id/analytics/spending_by_category` */
+export interface SpendingByCategorySegment {
+  category: string;
+  total: number;
+  transaction_count: number;
+}
+
+export interface SpendingByCategoryResponse {
+  currency: string;
+  start_date: string;
+  end_date: string;
+  category_pie_config_id: number;
+  segments: SpendingByCategorySegment[];
+}
+
 /** Query params for GET .../transactions/summary (see backend-endpoints/get_transactions_summary.md). */
 export interface TransactionsSummaryFilters {
   currency: string;

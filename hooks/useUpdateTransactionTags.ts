@@ -33,6 +33,7 @@ export function useUpdateTransactionTags() {
         (old) => (old ? { ...old, tags: data.tags } : old)
       );
       queryClient.invalidateQueries({ queryKey: queryKeys.transactions.listPrefix(variables.userId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.spendingByTagPrefix(variables.userId) });
     },
   });
 }

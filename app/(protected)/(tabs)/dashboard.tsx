@@ -173,6 +173,9 @@ export default function DashboardScreen() {
     if (typeof user?.id === "number") {
       queryClient.invalidateQueries({ queryKey: queryKeys.transactions.listPrefix(user.id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.transactions.summaryPrefix(user.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.dailySpendingPrefix(user.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.grossSpendingPrefix(user.id) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.transactions.spendingByTagPrefix(user.id) });
     }
     showSnackbar(dashboardCopy.transactionAdded);
     router.setParams({ transactionAdded: undefined });

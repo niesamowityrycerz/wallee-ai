@@ -160,6 +160,9 @@ export default function TagDetailScreen() {
                   tags: (old?.tags ?? []).filter((t) => t.id !== tagId),
                 }));
                 queryClient.removeQueries({ queryKey: queryKeys.tags.tagTransactions(userId, tagId) });
+                void queryClient.invalidateQueries({
+                  queryKey: queryKeys.transactions.spendingByTagPrefix(userId),
+                });
                 router.replace({
                   pathname: "/(protected)/(tabs)/analytics",
                   params: { tagDeleted: "1" },

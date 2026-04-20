@@ -1,11 +1,20 @@
+import {
+  GrossSpendingStackedBarChart,
+  type GrossSpendingScrubInfo,
+} from "@/components/analytics/GrossSpendingStackedBarChart";
+import { SpendingLineChart, type SpendingScrubInfo } from "@/components/analytics/SpendingLineChart";
+import { SpendingByCategoriesSection } from "@/components/analytics/SpendingByCategoriesSection";
+import { SpendingTagPieChart } from "@/components/analytics/SpendingTagPieChart";
 import { CreateTagBottomSheet } from "@/components/dashboard/CreateTagBottomSheet";
 import { Snackbar } from "@/components/ui/Snackbar";
 import { analyticsCopy, dashboardCopy, transactionDetailCopy } from "@/constants/copy";
 import { BorderRadius, Colors, Spacing, Typography } from "@/constants/theme";
+import { useAnalyticsSpendFilters } from "@/hooks/useAnalyticsSpendFilters";
 import { useTags } from "@/hooks/useTags";
 import { queryKeys } from "@/lib/api/queryKeys";
 import type { AccountTag, TagsListResponse } from "@/lib/api/types";
 import { useAuth } from "@/lib/providers/AuthProvider";
+import { useUserSettings } from "@/lib/providers/UserSettingsProvider";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -87,12 +96,19 @@ export default function AnalyticsScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const userId = user?.id;
+  const { currency: settingsCurrency, showVatDetails } = useUserSettings();
+  const currency = settingsCurrency.toUpperCase();
+  const spendFilters = useAnalyticsSpendFilters(currency);
   const { data, isLoading, isError } = useTags(userId);
   const tags = data?.tags ?? [];
   const { tagDeleted } = useLocalSearchParams<{ tagDeleted?: string }>();
 
   const [addTagSheetVisible, setAddTagSheetVisible] = useState(false);
   const [snackbar, setSnackbar] = useState<SnackbarState>(null);
+  const [spendingScrubInfo, setSpendingScrubInfo] = useState<SpendingScrubInfo | null>(null);
+  const [grossSpendingScrubInfo, setGrossSpendingScrubInfo] = useState<GrossSpendingScrubInfo | null>(
+    null
+  );
 
   const showSnackbar = useCallback((message: string, variant: "default" | "error" = "default") => {
     setSnackbar({ message, variant });
@@ -128,13 +144,87 @@ export default function AnalyticsScreen() {
     router.push(`/(protected)/tag/${tag.id}`);
   }, []);
 
+  const onSpendingScrubInfoChange = useCallback((info: SpendingScrubInfo | null) => {
+    setSpendingScrubInfo(info);
+  }, []);
+
+  const onGrossSpendingScrubInfoChange = useCallback((info: GrossSpendingScrubInfo | null) => {
+    setGrossSpendingScrubInfo(info);
+  }, []);
+
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
       >
+        <View style={styles.chartSection}>
+          <View style={styles.chartSectionTitleRow}>
+            <Text style={styles.chartSectionTitle}>{analyticsCopy.spendingSectionTitle}</Text>
+            {spendingScrubInfo != null ? (
+              <View style={styles.spendingScrubCardCompact} accessibilityLiveRegion="polite">
+                <Text style={styles.spendingScrubAmountCompact} numberOfLines={1}>
+                  {spendingScrubInfo.amountLabel}
+                </Text>
+                <Text style={styles.spendingScrubCaptionCompact} numberOfLines={1}>
+                  {spendingScrubInfo.caption}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={styles.chartSectionHint} numberOfLines={5}>
+            {analyticsCopy.spendVictoryZoomHint}
+          </Text>
+          {typeof userId === "number" ? (
+            <SpendingLineChart
+              userId={userId}
+              listFilters={spendFilters.listFilters}
+              spendPreset={spendFilters.spendPreset}
+              onSpendPresetPress={spendFilters.onSpendPresetPress}
+              datePickVisible={spendFilters.datePickVisible}
+              datePickInitial={spendFilters.datePickInitial}
+              onDateRangeApplied={spendFilters.onDateRangeApplied}
+              onDatePickClose={spendFilters.onDatePickClose}
+              onScrubInfoChange={onSpendingScrubInfoChange}
+            />
+          ) : null}
+        </View>
+        {showVatDetails && typeof userId === "number" ? (
+          <View style={styles.chartSection}>
+            <View style={[styles.chartSectionTitleRow, styles.chartSectionTitleRowGrossScrub]}>
+              <Text style={styles.chartSectionTitle}>{analyticsCopy.grossSpendingSectionTitle}</Text>
+              {grossSpendingScrubInfo != null ? (
+                <View style={styles.grossSpendingScrubCardCompact} accessibilityLiveRegion="polite">
+                  <Text style={styles.spendingScrubAmountCompact} numberOfLines={1}>
+                    {grossSpendingScrubInfo.netLabel}
+                  </Text>
+                  <Text style={styles.spendingScrubAmountCompact} numberOfLines={1}>
+                    {grossSpendingScrubInfo.vatLabel}
+                  </Text>
+                  <Text style={styles.spendingScrubCaptionCompact} numberOfLines={1}>
+                    {grossSpendingScrubInfo.caption}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={styles.chartSectionHint} numberOfLines={7}>
+              {analyticsCopy.grossSpendingSectionHint}
+            </Text>
+            <GrossSpendingStackedBarChart
+              userId={userId}
+              listFilters={spendFilters.listFilters}
+              onScrubInfoChange={onGrossSpendingScrubInfoChange}
+            />
+          </View>
+        ) : null}
+        {typeof userId === "number" ? (
+          <SpendingTagPieChart userId={userId} listFilters={spendFilters.listFilters} />
+        ) : null}
+        {typeof userId === "number" ? (
+          <SpendingByCategoriesSection userId={userId} listFilters={spendFilters.listFilters} />
+        ) : null}
         <View style={styles.sectionHeader}>
           <Text style={styles.heading}>{analyticsCopy.tagsHeading}</Text>
           <Pressable
@@ -191,6 +281,63 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.xxl,
+  },
+  chartSection: {
+    marginBottom: Spacing.xl,
+    gap: Spacing.sm,
+  },
+  chartSectionHint: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+  },
+  /** Fixed min height so the scrub card does not push the hint + chart down when it appears. */
+  chartSectionTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "nowrap",
+    gap: Spacing.sm,
+    minHeight: 48,
+  },
+  chartSectionTitle: {
+    ...Typography.heading2,
+    color: Colors.textPrimary,
+    flexShrink: 0,
+  },
+  spendingScrubCardCompact: {
+    flexShrink: 1,
+    flexGrow: 0,
+    maxWidth: 200,
+    backgroundColor: Colors.secondary,
+    borderRadius: BorderRadius.button,
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.sm,
+    gap: 2,
+  },
+  spendingScrubAmountCompact: {
+    ...Typography.bodySmall,
+    fontSize: 12,
+    fontWeight: "700",
+    color: Colors.textInverse,
+  },
+  spendingScrubCaptionCompact: {
+    fontSize: 10,
+    lineHeight: 13,
+    color: Colors.textInverse,
+    opacity: 0.95,
+  },
+  /** Taller row when Net + VAT + date scrub card is visible (three lines). */
+  chartSectionTitleRowGrossScrub: {
+    minHeight: 58,
+  },
+  grossSpendingScrubCardCompact: {
+    flexShrink: 1,
+    flexGrow: 0,
+    maxWidth: 220,
+    backgroundColor: Colors.secondary,
+    borderRadius: BorderRadius.button,
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.sm,
+    gap: 2,
   },
   sectionHeader: {
     flexDirection: "row",
